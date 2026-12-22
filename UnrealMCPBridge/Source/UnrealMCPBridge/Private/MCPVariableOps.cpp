@@ -20,6 +20,7 @@
 
 #include "EdGraph/EdGraph.h"
 #include "EdGraph/EdGraphNode.h"
+#include "EdGraphSchema_K2.h"
 #include "Engine/Blueprint.h"
 #include "K2Node_Variable.h"
 #include "Kismet2/BlueprintEditorUtils.h"
@@ -216,6 +217,196 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleSetVariableType(const TSharedP
 	Result->SetStringField(TEXT("next"),
 		TEXT("Compile this Blueprint and check the result. Changing a type breaks connections that no ")
 		TEXT("longer typecheck, and those breaks are reported by the compiler rather than by this call."));
+	return MCPResponse::Ok(Result);
+}
+
+/**
+ * Set the access attributes of an existing Blueprint variable.
+ *
+ * add_variable could name a variable's type, category and replication and nothing afterwards could
+ * change whether it is Private, Instance Editable, Read Only, Expose on Spawn or Expose to
+ * Cinematics. A person ticks all five in the variable's detail panel without thinking about it, and
+ * every one of them had to be set by hand in the editor because the bridge had no command for it.
+ * Private is the one that surfaced first: a variable flagged BlueprintPrivate cannot also be exposed
+ * on spawn, so a private ExposeOnSpawn is a real contradiction, and it could not be unticked here.
+ *
+ * Two of the five live in the variable's metadata (BlueprintPrivate, ExposeOnSpawn) and three are
+ * PropertyFlags (DisableEditOnInstance, BlueprintReadOnly, Interp). Each setter and each read below
+ * mirrors the editor's own checkbox handler in BlueprintDetailsCustomization.cpp, because that file
+ * is the definition of what these attributes mean and a guessed flag would look like it worked.
+ */
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleSetVariableAttributes(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path, VariableName;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path) ||
+		!Params->TryGetStringField(TEXT("variableName"), VariableName) || VariableName.IsEmpty())
+	{
+		return FailVar(Result, TEXT("missing_param"), TEXT("path and variableName are both required."));
+	}
+
+	// Every attribute is optional and three-state on purpose: absent means "leave it as it is", so a
+	// caller can change one thing without restating the other four. Reading them all up front is what
+	// lets a request that names none of them be refused rather than answered with "ok, nothing to do".
+	bool bPrivate = false, bInstanceEditable = false, bReadOnly = false, bExposeOnSpawn = false, bExposeToCinematics = false;
+	const bool bHasPrivate = Params->TryGetBoolField(TEXT("private"), bPrivate);
+	const bool bHasInstanceEditable = Params->TryGetBoolField(TEXT("instanceEditable"), bInstanceEditable);
+	const bool bHasReadOnly = Params->TryGetBoolField(TEXT("readOnly"), bReadOnly);
+	const bool bHasExposeOnSpawn = Params->TryGetBoolField(TEXT("exposeOnSpawn"), bExposeOnSpawn);
+	const bool bHasExposeToCinematics = Params->TryGetBoolField(TEXT("exposeToCinematics"), bExposeToCinematics);
+
+	if (!bHasPrivate && !bHasInstanceEditable && !bHasReadOnly && !bHasExposeOnSpawn && !bHasExposeToCinematics)
+	{
+		return FailVar(Result, TEXT("missing_param"),
+			TEXT("at least one of private, instanceEditable, readOnly, exposeOnSpawn or exposeToCinematics is ")
+			TEXT("required, as a boolean."));
+	}
+
+	FString LoadError;
+	UBlueprint* Blueprint = LoadBlueprintByPath(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	const FName VarFName(*VariableName);
+	const int32 VarIndex = FBlueprintEditorUtils::FindNewVariableIndex(Blueprint, VarFName);
+	if (VarIndex == INDEX_NONE)
+	{
+		// Same shape as set_variable_replication: an inherited variable is real and lives one class up,
+		// and naming that class is a more useful answer than "not found".
+		UClass* ParentClass = Blueprint->ParentClass;
+		if (ParentClass && ParentClass->FindPropertyByName(VarFName))
+		{
+			return FailVar(Result, TEXT("variable_is_inherited"), FString::Printf(
+				TEXT("\"%s\" is declared on %s, not on %s, so its attributes have to change there. If %s is ")
+				TEXT("itself a Blueprint, call this again with its path."),
+				*VariableName, *ParentClass->GetName(), *Blueprint->GetName(), *ParentClass->GetName()));
+		}
+		TArray<FString> Names;
+		for (const FBPVariableDescription& Desc : Blueprint->NewVariables)
+		{
+			Names.Add(Desc.VarName.ToString());
+			if (Names.Num() >= 20)
+			{
+				break;
+			}
+		}
+		return FailVar(Result, TEXT("variable_not_found"), FString::Printf(
+			TEXT("%s declares no \"%s\". It has: %s"),
+			*Blueprint->GetName(), *VariableName,
+			Names.Num() > 0 ? *FString::Join(Names, TEXT(", ")) : TEXT("(no variables of its own)")));
+	}
+
+	FBPVariableDescription& Description = Blueprint->NewVariables[VarIndex];
+
+	// Read every attribute before writing any, so the reply can say what each one was. The reads match
+	// the editor's checkbox states exactly: Private and ExposeOnSpawn are the presence of a metadata
+	// entry, the other three are PropertyFlags.
+	const bool bWasPrivate = Description.HasMetaData(FBlueprintMetadata::MD_Private);
+	const bool bWasExposeOnSpawn = Description.HasMetaData(FBlueprintMetadata::MD_ExposeOnSpawn);
+	const bool bWasInstanceEditable = (Description.PropertyFlags & CPF_DisableEditOnInstance) == 0;
+	const bool bWasReadOnly = (Description.PropertyFlags & CPF_BlueprintReadOnly) != 0;
+	const bool bWasExposeToCinematics = (Description.PropertyFlags & CPF_Interp) != 0;
+
+	const FScopedTransaction Transaction(
+		NSLOCTEXT("UnrealMCPBridge", "MCPSetVariableAttributes", "MCP: Set Variable Attributes"));
+	Blueprint->Modify();
+
+	if (bHasPrivate && bPrivate != bWasPrivate)
+	{
+		if (bPrivate)
+		{
+			FBlueprintEditorUtils::SetBlueprintVariableMetaData(Blueprint, VarFName, nullptr, FBlueprintMetadata::MD_Private, TEXT("true"));
+		}
+		else
+		{
+			FBlueprintEditorUtils::RemoveBlueprintVariableMetaData(Blueprint, VarFName, nullptr, FBlueprintMetadata::MD_Private);
+		}
+	}
+
+	if (bHasExposeOnSpawn && bExposeOnSpawn != bWasExposeOnSpawn)
+	{
+		if (bExposeOnSpawn)
+		{
+			FBlueprintEditorUtils::SetBlueprintVariableMetaData(Blueprint, VarFName, nullptr, FBlueprintMetadata::MD_ExposeOnSpawn, TEXT("true"));
+		}
+		else
+		{
+			FBlueprintEditorUtils::RemoveBlueprintVariableMetaData(Blueprint, VarFName, nullptr, FBlueprintMetadata::MD_ExposeOnSpawn);
+		}
+	}
+
+	// Instance Editable is the inverse of CPF_DisableEditOnInstance, so the editor's OnEditableChanged
+	// passes the negation of the checkbox to SetBlueprintOnlyEditableFlag. Matching that exactly is the
+	// point: "make it not instance editable" that left the flag the other way would look like it worked.
+	if (bHasInstanceEditable && bInstanceEditable != bWasInstanceEditable)
+	{
+		FBlueprintEditorUtils::SetBlueprintOnlyEditableFlag(Blueprint, VarFName, !bInstanceEditable);
+	}
+
+	if (bHasReadOnly && bReadOnly != bWasReadOnly)
+	{
+		FBlueprintEditorUtils::SetBlueprintPropertyReadOnlyFlag(Blueprint, VarFName, bReadOnly);
+	}
+
+	if (bHasExposeToCinematics && bExposeToCinematics != bWasExposeToCinematics)
+	{
+		FBlueprintEditorUtils::SetInterpFlag(Blueprint, VarFName, bExposeToCinematics);
+	}
+
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
+
+	// Every requested attribute comes back with what it was and what it now is, not only the ones that
+	// changed. A caller asking for "not private" on something already public has to be able to tell that
+	// apart from "the flag was wrong and I fixed it", and a bare changed:false does not say which.
+	auto MakeChange = [](const bool bFrom, const bool bTo)
+	{
+		TSharedRef<FJsonObject> Change = MakeShared<FJsonObject>();
+		Change->SetBoolField(TEXT("from"), bFrom);
+		Change->SetBoolField(TEXT("to"), bTo);
+		return Change;
+	};
+
+	TSharedRef<FJsonObject> Attributes = MakeShared<FJsonObject>();
+	if (bHasPrivate)
+	{
+		Attributes->SetObjectField(TEXT("private"), MakeChange(bWasPrivate, bPrivate));
+	}
+	if (bHasInstanceEditable)
+	{
+		Attributes->SetObjectField(TEXT("instanceEditable"), MakeChange(bWasInstanceEditable, bInstanceEditable));
+	}
+	if (bHasReadOnly)
+	{
+		Attributes->SetObjectField(TEXT("readOnly"), MakeChange(bWasReadOnly, bReadOnly));
+	}
+	if (bHasExposeOnSpawn)
+	{
+		Attributes->SetObjectField(TEXT("exposeOnSpawn"), MakeChange(bWasExposeOnSpawn, bExposeOnSpawn));
+	}
+	if (bHasExposeToCinematics)
+	{
+		Attributes->SetObjectField(TEXT("exposeToCinematics"), MakeChange(bWasExposeToCinematics, bExposeToCinematics));
+	}
+
+	const bool bAnyChanged =
+		(bHasPrivate && bPrivate != bWasPrivate) ||
+		(bHasInstanceEditable && bInstanceEditable != bWasInstanceEditable) ||
+		(bHasReadOnly && bReadOnly != bWasReadOnly) ||
+		(bHasExposeOnSpawn && bExposeOnSpawn != bWasExposeOnSpawn) ||
+		(bHasExposeToCinematics && bExposeToCinematics != bWasExposeToCinematics);
+
+	Result->SetStringField(TEXT("variable"), VariableName);
+	Result->SetObjectField(TEXT("attributes"), Attributes);
+	Result->SetBoolField(TEXT("changed"), bAnyChanged);
+	if (bAnyChanged)
+	{
+		Result->SetStringField(TEXT("next"),
+			TEXT("Compile this Blueprint so the change reaches its generated class, then save it. A property ")
+			TEXT("flag is not real on the class until the Blueprint compiles."));
+	}
 	return MCPResponse::Ok(Result);
 }
 

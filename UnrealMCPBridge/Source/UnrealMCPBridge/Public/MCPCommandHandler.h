@@ -141,6 +141,8 @@ private:
 	static TSharedRef<FJsonObject> HandleRenameComponent(const TSharedPtr<FJsonObject>& Params);
 	static TSharedRef<FJsonObject> HandleCreateAsset(const TSharedPtr<FJsonObject>& Params);
 	static TSharedRef<FJsonObject> HandleSetVariableType(const TSharedPtr<FJsonObject>& Params);
+	/** Set a Blueprint variable's access attributes: private, instance editable, read only, expose on spawn, expose to cinematics. */
+	static TSharedRef<FJsonObject> HandleSetVariableAttributes(const TSharedPtr<FJsonObject>& Params);
 	static TSharedRef<FJsonObject> HandleInjectInput(const TSharedPtr<FJsonObject>& Params);
 	static TSharedRef<FJsonObject> HandlePieActors(const TSharedPtr<FJsonObject>& Params);
 	static TSharedRef<FJsonObject> HandleTeleportActor(const TSharedPtr<FJsonObject>& Params);
