@@ -155,6 +155,18 @@ private:
 	static TSharedRef<FJsonObject> HandleSetFunctionCategory(const TSharedPtr<FJsonObject>& Params);
 	/** Set the Category of a variable or event dispatcher, member or function-local. */
 	static TSharedRef<FJsonObject> HandleSetVariableCategory(const TSharedPtr<FJsonObject>& Params);
+	/** Set a user-declared function's Const and Pure flags. */
+	static TSharedRef<FJsonObject> HandleSetFunctionFlags(const TSharedPtr<FJsonObject>& Params);
+	/** Set a user-declared function's Access Specifier: public, protected, private. */
+	static TSharedRef<FJsonObject> HandleSetFunctionAccess(const TSharedPtr<FJsonObject>& Params);
+	/** Set a function graph's Tooltip and Keywords metadata. */
+	static TSharedRef<FJsonObject> HandleSetFunctionMetadata(const TSharedPtr<FJsonObject>& Params);
+	/** Report every function graph's flags, access, category and metadata. */
+	static TSharedRef<FJsonObject> HandleGetFunctionInfo(const TSharedPtr<FJsonObject>& Params);
+	/** Bind (or, with an empty functionName, unbind) a widget property to a function. */
+	static TSharedRef<FJsonObject> HandleSetWidgetPropertyBinding(const TSharedPtr<FJsonObject>& Params);
+	/** List the property bindings of a Widget Blueprint. */
+	static TSharedRef<FJsonObject> HandleListWidgetBindings(const TSharedPtr<FJsonObject>& Params);
 	static TSharedRef<FJsonObject> HandleInjectInput(const TSharedPtr<FJsonObject>& Params);
 	static TSharedRef<FJsonObject> HandlePieActors(const TSharedPtr<FJsonObject>& Params);
 	static TSharedRef<FJsonObject> HandleTeleportActor(const TSharedPtr<FJsonObject>& Params);

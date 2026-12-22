@@ -18,6 +18,8 @@
 
 #include "MCPResponse.h"
 
+#include "Blueprint/WidgetTree.h"
+#include "Components/Widget.h"
 #include "EdGraph/EdGraph.h"
 #include "EdGraph/EdGraphNode.h"
 #include "EdGraphSchema_K2.h"
@@ -29,6 +31,7 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "ScopedTransaction.h"
 #include "UObject/UnrealType.h"
+#include "WidgetBlueprint.h"
 
 namespace
 {
@@ -136,6 +139,38 @@ namespace
 			}
 		}
 		return nullptr;
+	}
+
+	/**
+	 * The function entry node of a function graph, or nullptr.
+	 *
+	 * A user-declared function's Const and Pure ticks live as extra flags on this node as well as on
+	 * the compiled UFunction, and the editor's own checkbox handlers set both. A macro graph has no
+	 * entry node (it opens with a tunnel), which is why callers check for nullptr rather than assume.
+	 */
+	UK2Node_FunctionEntry* FindFunctionEntry(UEdGraph* Graph)
+	{
+		if (!Graph)
+		{
+			return nullptr;
+		}
+		TArray<UK2Node_FunctionEntry*> Entries;
+		Graph->GetNodesOfClass<UK2Node_FunctionEntry>(Entries);
+		return Entries.Num() > 0 ? Entries[0] : nullptr;
+	}
+
+	/** The access specifier implied by a function flag set, as the word set_function_access accepts back. */
+	FString FunctionAccessName(int32 Flags)
+	{
+		if ((Flags & FUNC_Private) != 0)
+		{
+			return TEXT("private");
+		}
+		if ((Flags & FUNC_Protected) != 0)
+		{
+			return TEXT("protected");
+		}
+		return TEXT("public");
 	}
 
 	/** True when this graph is a function graph, which is the only kind that can own local variables. */
@@ -1212,5 +1247,497 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleSetVariableCategory(const TSha
 	}
 
 	Result->SetStringField(TEXT("next"), TEXT("Compile this Blueprint, then save it."));
+	return MCPResponse::Ok(Result);
+}
+
+// ---------------------------------------------------------------------------
+// Function flags and metadata
+//
+// A user-declared function's Const and Pure ticks, its Access Specifier and its Tooltip all live on
+// the function graph, and not one of them had a command. Categories were the only function-level
+// property the bridge could set. The linter reads the compiled UFunction, so it enforces both: a
+// property binding must be pure, and a private function nothing calls is dead - and every Blueprint
+// that tripped either rule had to be opened. Each setter mirrors the editor's own handler in
+// BlueprintDetailsCustomization.cpp and writes the graph node and the skeleton UFunction together, so
+// the two do not drift apart before the next compile.
+// ---------------------------------------------------------------------------
+
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleSetFunctionFlags(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path, FunctionName;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path) ||
+		!Params->TryGetStringField(TEXT("functionName"), FunctionName) || FunctionName.IsEmpty())
+	{
+		return FailVar(Result, TEXT("missing_param"), TEXT("path and functionName are required."));
+	}
+
+	bool bConst = false;
+	bool bPure = false;
+	const bool bHasConst = Params->TryGetBoolField(TEXT("const"), bConst);
+	const bool bHasPure = Params->TryGetBoolField(TEXT("pure"), bPure);
+	if (!bHasConst && !bHasPure)
+	{
+		return FailVar(Result, TEXT("missing_param"),
+			TEXT("Supply const and/or pure - there is nothing else this command changes."));
+	}
+
+	FString LoadError;
+	UBlueprint* Blueprint = LoadBlueprintByPath(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	UEdGraph* Graph = FindFunctionGraph(Blueprint, FunctionName);
+	if (!Graph)
+	{
+		return FailVar(Result, TEXT("function_not_found"), FString::Printf(
+			TEXT("This Blueprint has no graph called \"%s\". Its function graphs are: %s"),
+			*FunctionName, *FunctionGraphNames(Blueprint)));
+	}
+
+	UK2Node_FunctionEntry* Entry = FindFunctionEntry(Graph);
+	if (!Entry)
+	{
+		return FailVar(Result, TEXT("not_a_function"), FString::Printf(
+			TEXT("\"%s\" is not a function graph (a macro opens with a tunnel, not a function entry), so it ")
+			TEXT("has no Const or Pure flag to set."), *FunctionName));
+	}
+
+	UFunction* Function = FFunctionFromNodeHelper::FunctionFromNode(Entry);
+	if (!Function)
+	{
+		return FailVar(Result, TEXT("function_object_unavailable"), FString::Printf(
+			TEXT("Could not resolve the function object for \"%s\". Compile the Blueprint first."), *FunctionName));
+	}
+
+	const bool bWasConst = Function->HasAnyFunctionFlags(FUNC_Const);
+	const bool bWasPure = Function->HasAnyFunctionFlags(FUNC_BlueprintPure);
+
+	const FScopedTransaction Transaction(NSLOCTEXT("UnrealMCPBridge", "MCPSetFunctionFlags", "MCP: Set Function Flags"));
+	Blueprint->Modify();
+	Entry->Modify();
+	Function->Modify();
+
+	// Both flags are carried on the entry node AND the UFunction - the editor's checkbox handler flips
+	// them together, and reading them from only the function would leave the graph recompiling stale.
+	auto ApplyFlag = [Function, Entry](EFunctionFlags Flag, bool bWasSet, bool bWanted)
+	{
+		if (bWasSet != bWanted)
+		{
+			// EFunctionFlags is an unscoped enum, so int32 ^= it has no operator and the cast is not
+			// decoration: it is what keeps this compiling.
+			Function->FunctionFlags = Function->FunctionFlags ^ Flag;
+			Entry->SetExtraFlags(Entry->GetExtraFlags() ^ (int32)Flag);
+		}
+	};
+
+	if (bHasConst)
+	{
+		ApplyFlag(FUNC_Const, bWasConst, bConst);
+	}
+	if (bHasPure)
+	{
+		ApplyFlag(FUNC_BlueprintPure, bWasPure, bPure);
+	}
+
+	FBlueprintEditorUtils::MarkBlueprintAsModified(Blueprint);
+
+	Result->SetStringField(TEXT("function"), FunctionName);
+	Result->SetBoolField(TEXT("constBefore"), bWasConst);
+	Result->SetBoolField(TEXT("pureBefore"), bWasPure);
+	Result->SetBoolField(TEXT("const"), Function->HasAnyFunctionFlags(FUNC_Const));
+	Result->SetBoolField(TEXT("pure"), Function->HasAnyFunctionFlags(FUNC_BlueprintPure));
+	Result->SetStringField(TEXT("next"), TEXT("Compile this Blueprint, then save it."));
+	return MCPResponse::Ok(Result);
+}
+
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleSetFunctionAccess(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path, FunctionName, Access;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path) ||
+		!Params->TryGetStringField(TEXT("functionName"), FunctionName) || FunctionName.IsEmpty() ||
+		!Params->TryGetStringField(TEXT("access"), Access) || Access.IsEmpty())
+	{
+		return FailVar(Result, TEXT("missing_param"), TEXT("path, functionName and access are all required."));
+	}
+
+	int32 NewAccess = 0;
+	const FString LowerAccess = Access.ToLower();
+	if (LowerAccess == TEXT("public"))
+	{
+		NewAccess = FUNC_Public;
+	}
+	else if (LowerAccess == TEXT("protected"))
+	{
+		NewAccess = FUNC_Protected;
+	}
+	else if (LowerAccess == TEXT("private"))
+	{
+		NewAccess = FUNC_Private;
+	}
+	else
+	{
+		return FailVar(Result, TEXT("bad_param"), FString::Printf(
+			TEXT("access must be one of public, protected, private - not \"%s\"."), *Access));
+	}
+
+	FString LoadError;
+	UBlueprint* Blueprint = LoadBlueprintByPath(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	UEdGraph* Graph = FindFunctionGraph(Blueprint, FunctionName);
+	if (!Graph)
+	{
+		return FailVar(Result, TEXT("function_not_found"), FString::Printf(
+			TEXT("This Blueprint has no graph called \"%s\". Its function graphs are: %s"),
+			*FunctionName, *FunctionGraphNames(Blueprint)));
+	}
+
+	UK2Node_FunctionEntry* Entry = FindFunctionEntry(Graph);
+	if (!Entry)
+	{
+		return FailVar(Result, TEXT("not_a_function"), FString::Printf(
+			TEXT("\"%s\" is not a function graph, so it has no Access Specifier to set."), *FunctionName));
+	}
+
+	UFunction* Function = FFunctionFromNodeHelper::FunctionFromNode(Entry);
+	if (!Function)
+	{
+		return FailVar(Result, TEXT("function_object_unavailable"), FString::Printf(
+			TEXT("Could not resolve the function object for \"%s\". Compile the Blueprint first."), *FunctionName));
+	}
+
+	const int32 OldFlags = Function->FunctionFlags;
+	const FString OldAccess = FunctionAccessName(OldFlags);
+
+	if ((OldFlags & FUNC_AccessSpecifiers) != NewAccess)
+	{
+		const FScopedTransaction Transaction(NSLOCTEXT("UnrealMCPBridge", "MCPSetFunctionAccess", "MCP: Set Function Access"));
+		Blueprint->Modify();
+		Entry->Modify();
+		Function->Modify();
+
+		Function->FunctionFlags = static_cast<EFunctionFlags>((OldFlags & ~FUNC_AccessSpecifiers) | NewAccess);
+		Entry->SetExtraFlags((Entry->GetExtraFlags() & ~FUNC_AccessSpecifiers) | NewAccess);
+
+		FBlueprintEditorUtils::MarkBlueprintAsModified(Blueprint);
+	}
+
+	Result->SetStringField(TEXT("function"), FunctionName);
+	Result->SetStringField(TEXT("from"), OldAccess);
+	Result->SetStringField(TEXT("to"), FunctionAccessName(Function->FunctionFlags));
+	Result->SetStringField(TEXT("next"), TEXT("Compile this Blueprint, then save it."));
+	return MCPResponse::Ok(Result);
+}
+
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleSetFunctionMetadata(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path, FunctionName;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path) ||
+		!Params->TryGetStringField(TEXT("functionName"), FunctionName) || FunctionName.IsEmpty())
+	{
+		return FailVar(Result, TEXT("missing_param"), TEXT("path and functionName are required."));
+	}
+
+	FString Tooltip, Keywords;
+	const bool bHasTooltip = Params->TryGetStringField(TEXT("tooltip"), Tooltip);
+	const bool bHasKeywords = Params->TryGetStringField(TEXT("keywords"), Keywords);
+	if (!bHasTooltip && !bHasKeywords)
+	{
+		return FailVar(Result, TEXT("missing_param"),
+			TEXT("Supply tooltip and/or keywords - there is nothing else this command changes."));
+	}
+
+	FString LoadError;
+	UBlueprint* Blueprint = LoadBlueprintByPath(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	UEdGraph* Graph = FindFunctionGraph(Blueprint, FunctionName);
+	if (!Graph)
+	{
+		return FailVar(Result, TEXT("function_not_found"), FString::Printf(
+			TEXT("This Blueprint has no graph called \"%s\". Its function graphs are: %s"),
+			*FunctionName, *FunctionGraphNames(Blueprint)));
+	}
+
+	FKismetUserDeclaredFunctionMetadata* MetaData = FBlueprintEditorUtils::GetGraphFunctionMetaData(Graph);
+	if (!MetaData)
+	{
+		return FailVar(Result, TEXT("no_function_metadata"), FString::Printf(
+			TEXT("\"%s\" has no function metadata block - is it really a function or macro graph?"), *FunctionName));
+	}
+
+	const FString OldTooltip = MetaData->ToolTip.ToString();
+	const FString OldKeywords = MetaData->Keywords.ToString();
+
+	const FScopedTransaction Transaction(NSLOCTEXT("UnrealMCPBridge", "MCPSetFunctionMetadata", "MCP: Set Function Metadata"));
+	Blueprint->Modify();
+
+	if (bHasTooltip)
+	{
+		MetaData->ToolTip = FText::FromString(Tooltip);
+	}
+	if (bHasKeywords)
+	{
+		MetaData->Keywords = FText::FromString(Keywords);
+	}
+
+	FBlueprintEditorUtils::MarkBlueprintAsModified(Blueprint);
+
+	Result->SetStringField(TEXT("function"), FunctionName);
+	Result->SetStringField(TEXT("tooltipFrom"), OldTooltip);
+	Result->SetStringField(TEXT("tooltipTo"), MetaData->ToolTip.ToString());
+	Result->SetStringField(TEXT("keywordsFrom"), OldKeywords);
+	Result->SetStringField(TEXT("keywordsTo"), MetaData->Keywords.ToString());
+	Result->SetStringField(TEXT("next"), TEXT("Compile this Blueprint, then save it."));
+	return MCPResponse::Ok(Result);
+}
+
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleGetFunctionInfo(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path))
+	{
+		return FailVar(Result, TEXT("missing_param"), TEXT("path is required."));
+	}
+
+	FString LoadError;
+	UBlueprint* Blueprint = LoadBlueprintByPath(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	FString OnlyFunction;
+	Params->TryGetStringField(TEXT("functionName"), OnlyFunction);
+
+	TArray<TSharedPtr<FJsonValue>> Functions;
+	TArray<UEdGraph*> Graphs;
+	Blueprint->GetAllGraphs(Graphs);
+	for (UEdGraph* Graph : Graphs)
+	{
+		if (!Graph)
+		{
+			continue;
+		}
+		FKismetUserDeclaredFunctionMetadata* MetaData = FBlueprintEditorUtils::GetGraphFunctionMetaData(Graph);
+		if (!MetaData)
+		{
+			// Event, ubergraph and other non-function graphs carry no metadata, so they are simply not
+			// functions from this command's point of view.
+			continue;
+		}
+		if (!OnlyFunction.IsEmpty() && Graph->GetName() != OnlyFunction)
+		{
+			continue;
+		}
+
+		UK2Node_FunctionEntry* Entry = FindFunctionEntry(Graph);
+		int32 Flags = Entry ? Entry->GetExtraFlags() : 0;
+		if (Entry)
+		{
+			if (UFunction* Function = FFunctionFromNodeHelper::FunctionFromNode(Entry))
+			{
+				// The compiled UFunction is what the linter reads, so it wins when it exists.
+				Flags = Function->FunctionFlags;
+			}
+		}
+
+		TSharedRef<FJsonObject> Item = MakeShared<FJsonObject>();
+		Item->SetStringField(TEXT("name"), Graph->GetName());
+		Item->SetStringField(TEXT("kind"), GraphSupportsLocalVariables(Graph) ? TEXT("function") : TEXT("macro"));
+		Item->SetBoolField(TEXT("pure"), (Flags & FUNC_BlueprintPure) != 0);
+		Item->SetBoolField(TEXT("const"), (Flags & FUNC_Const) != 0);
+		Item->SetBoolField(TEXT("static"), (Flags & FUNC_Static) != 0);
+		Item->SetStringField(TEXT("access"), FunctionAccessName(Flags));
+		Item->SetStringField(TEXT("category"), MetaData->Category.ToString());
+		Item->SetStringField(TEXT("tooltip"), MetaData->ToolTip.ToString());
+		Item->SetStringField(TEXT("keywords"), MetaData->Keywords.ToString());
+		Functions.Add(MakeShared<FJsonValueObject>(Item));
+	}
+
+	Result->SetStringField(TEXT("path"), Blueprint->GetPathName());
+	Result->SetNumberField(TEXT("count"), Functions.Num());
+	Result->SetArrayField(TEXT("functions"), Functions);
+	return MCPResponse::Ok(Result);
+}
+
+// ---------------------------------------------------------------------------
+// Widget property bindings
+//
+// A binding ("ToolTipWidget on btButton is filled by GetToolTipWidget") is a FDelegateEditorBinding
+// on the Widget Blueprint. Nothing could read one and nothing could set one, so a binding pointing at
+// a function that no longer exists looked exactly like a function nothing calls - which is how a
+// stale binding turns into an unused-function lint finding. set_widget_property_binding mirrors the
+// editor's own OnBind chain in UMGDetailCustomizations.cpp, including the MemberGuid that keeps a
+// binding attached across a function rename, and refuses a binding the compiler would reject.
+// ---------------------------------------------------------------------------
+
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleSetWidgetPropertyBinding(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path, WidgetName, PropertyName;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path) ||
+		!Params->TryGetStringField(TEXT("widget"), WidgetName) || WidgetName.IsEmpty() ||
+		!Params->TryGetStringField(TEXT("property"), PropertyName) || PropertyName.IsEmpty())
+	{
+		return FailVar(Result, TEXT("missing_param"), TEXT("path, widget and property are all required."));
+	}
+
+	FString LoadError;
+	UWidgetBlueprint* Blueprint = LoadWidgetBlueprint(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	UWidget* Target = Blueprint->WidgetTree->FindWidget(FName(*WidgetName));
+	if (!Target)
+	{
+		return FailVar(Result, TEXT("widget_not_found"), FString::Printf(
+			TEXT("This Widget Blueprint has no widget called \"%s\"."), *WidgetName));
+	}
+
+	const FName PropertyFName(*PropertyName);
+	TArray<FDelegateEditorBinding>& Bindings = Blueprint->Bindings;
+	const int32 ExistingIndex = Bindings.IndexOfByPredicate(
+		[&WidgetName, PropertyFName](const FDelegateEditorBinding& Binding)
+		{
+			return Binding.ObjectName == WidgetName && Binding.PropertyName == PropertyFName;
+		});
+
+	// An absent or empty functionName means "remove the binding", the same gesture as clearing the
+	// field in the details panel.
+	FString FunctionName;
+	Params->TryGetStringField(TEXT("functionName"), FunctionName);
+
+	if (FunctionName.IsEmpty())
+	{
+		if (ExistingIndex == INDEX_NONE)
+		{
+			return FailVar(Result, TEXT("binding_not_found"), FString::Printf(
+				TEXT("\"%s.%s\" has no binding to remove."), *WidgetName, *PropertyName));
+		}
+
+		const FString WasFunction = Bindings[ExistingIndex].FunctionName.ToString();
+
+		const FScopedTransaction Transaction(NSLOCTEXT("UnrealMCPBridge", "MCPRemoveWidgetBinding", "MCP: Remove Widget Binding"));
+		Blueprint->Modify();
+		Bindings.RemoveAt(ExistingIndex);
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
+
+		Result->SetStringField(TEXT("widget"), WidgetName);
+		Result->SetStringField(TEXT("property"), PropertyName);
+		Result->SetStringField(TEXT("removed"), WasFunction);
+		Result->SetStringField(TEXT("next"), TEXT("Compile this Widget Blueprint, then save it."));
+		return MCPResponse::Ok(Result);
+	}
+
+	UFunction* Function = Blueprint->SkeletonGeneratedClass
+		? Blueprint->SkeletonGeneratedClass->FindFunctionByName(FName(*FunctionName), EIncludeSuperFlag::IncludeSuper)
+		: nullptr;
+	if (!Function)
+	{
+		return FailVar(Result, TEXT("function_not_found"), FString::Printf(
+			TEXT("This Widget Blueprint has no function called \"%s\". Its function graphs are: %s"),
+			*FunctionName, *FunctionGraphNames(Blueprint)));
+	}
+
+	// A property binding resolves the delegate "<property>Delegate" on the widget (IsBindingValid in
+	// WidgetBlueprint.cpp), and the compiler insists that delegate be filled by a pure function. A
+	// non-pure one here would compile straight to an error, so it is refused before anything is written.
+	FDelegateProperty* BindableProperty = FindFProperty<FDelegateProperty>(
+		Target->GetClass(), FName(*(PropertyName + TEXT("Delegate"))));
+	if (BindableProperty && !Function->HasAnyFunctionFlags(FUNC_Const | FUNC_BlueprintPure))
+	{
+		return FailVar(Result, TEXT("function_not_pure"), FString::Printf(
+			TEXT("\"%s\" is neither Pure nor Const, and a property binding must be filled by a pure ")
+			TEXT("function. Set const:true with set_function_flags first."), *FunctionName));
+	}
+
+	FDelegateEditorBinding Binding;
+	Binding.ObjectName = WidgetName;
+	Binding.PropertyName = PropertyFName;
+	Binding.FunctionName = Function->GetFName();
+	Binding.Kind = EBindingKind::Function;
+	// The GUID is what keeps the binding attached when the function is later renamed; the editor sets
+	// it for graph functions and leaves it invalid for native ones, which is exactly this fallback.
+	UBlueprint::GetGuidFromClassByFieldName<UFunction>(Function->GetOwnerClass(), Function->GetFName(), Binding.MemberGuid);
+	Binding.SourcePath.Segments.Add(FEditorPropertyPathSegment(Function));
+
+	const FString WasFunction = (ExistingIndex != INDEX_NONE) ? Bindings[ExistingIndex].FunctionName.ToString() : FString();
+
+	const FScopedTransaction Transaction(NSLOCTEXT("UnrealMCPBridge", "MCPSetWidgetBinding", "MCP: Set Widget Binding"));
+	Blueprint->Modify();
+
+	if (ExistingIndex != INDEX_NONE)
+	{
+		Bindings.RemoveAt(ExistingIndex);
+	}
+	Bindings.Add(Binding);
+
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
+
+	Result->SetStringField(TEXT("widget"), WidgetName);
+	Result->SetStringField(TEXT("property"), PropertyName);
+	Result->SetStringField(TEXT("from"), WasFunction);
+	Result->SetStringField(TEXT("to"), FunctionName);
+	Result->SetBoolField(TEXT("memberGuid"), Binding.MemberGuid.IsValid());
+	Result->SetStringField(TEXT("next"), TEXT("Compile this Widget Blueprint, then save it."));
+	return MCPResponse::Ok(Result);
+}
+
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleListWidgetBindings(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path))
+	{
+		return FailVar(Result, TEXT("missing_param"), TEXT("path is required."));
+	}
+
+	FString LoadError;
+	UWidgetBlueprint* Blueprint = LoadWidgetBlueprint(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	TArray<TSharedPtr<FJsonValue>> Items;
+	for (const FDelegateEditorBinding& Binding : Blueprint->Bindings)
+	{
+		TSharedRef<FJsonObject> Item = MakeShared<FJsonObject>();
+		Item->SetStringField(TEXT("widget"), Binding.ObjectName);
+		Item->SetStringField(TEXT("property"), Binding.PropertyName.ToString());
+		Item->SetStringField(TEXT("function"), Binding.FunctionName.ToString());
+		Item->SetStringField(TEXT("kind"), Binding.Kind == EBindingKind::Function ? TEXT("function") : TEXT("property"));
+		if (!Binding.SourceProperty.IsNone())
+		{
+			Item->SetStringField(TEXT("sourceProperty"), Binding.SourceProperty.ToString());
+		}
+		Item->SetBoolField(TEXT("hasGuid"), Binding.MemberGuid.IsValid());
+		Items.Add(MakeShared<FJsonValueObject>(Item));
+	}
+
+	Result->SetStringField(TEXT("path"), Blueprint->GetPathName());
+	Result->SetNumberField(TEXT("count"), Items.Num());
+	Result->SetArrayField(TEXT("bindings"), Items);
 	return MCPResponse::Ok(Result);
 }
