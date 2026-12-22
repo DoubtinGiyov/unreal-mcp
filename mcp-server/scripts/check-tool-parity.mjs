@@ -18,9 +18,15 @@ const repoRoot = join(here, "..", "..");
 const handlerPath = join(repoRoot, "UnrealMCPBridge", "Source", "UnrealMCPBridge", "Private", "MCPCommandHandler.cpp");
 const serverPath = join(here, "..", "src", "index.ts");
 
-// Commands the bridge dispatches, from its own `Cmd == TEXT("...")` chain.
+// Commands the bridge dispatches. These are read from the handler lookup table
+// (`Table.Add(TEXT("name"), &FMCPCommandHandler::Handle...)`) which replaced the else-if chain of
+// `Cmd == TEXT("...")` comparisons to lift the MSVC C1061 nesting ceiling. The chain is gone, so a
+// guard that still scanned for it found almost nothing and passed/failed on the wrong set - which is
+// exactly what this file exists to prevent. There is no `Cmd == TEXT` dispatch left to parse; the
+// only surviving `Cmd ==` comparisons are in `IsBatchIneligible`, which decides eligibility, not
+// dispatch, and are deliberately NOT command names on their own.
 const bridgeCommands = new Set(
-  [...readFileSync(handlerPath, "utf8").matchAll(/Cmd\s*==\s*TEXT\("([a-z0-9_]+)"\)/g)].map((m) => m[1])
+  [...readFileSync(handlerPath, "utf8").matchAll(/Table\.Add\(\s*TEXT\("([a-z0-9_]+)"\)/g)].map((m) => m[1])
 );
 
 // Tools the MCP server registers, minus the unreal_ prefix.

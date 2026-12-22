@@ -49,8 +49,10 @@ const READ_ONLY_COMMANDS = new Set([
   "read_blueprint_graph_summary",
   "read_blueprint_node_detail",
   "list_variables",
+  "list_local_variables",
   "list_components",
   "list_widgets",
+  "list_widget_bindings",
   "list_struct_fields",
   "list_enum_entries",
   "read_class_defaults",
@@ -65,6 +67,7 @@ const READ_ONLY_COMMANDS = new Set([
   "get_node_signature",
   "get_project_overview",
   "describe_class",
+  "get_function_info",
   // Specialised asset reads.
   "read_anim_blueprint",
   "read_behavior_tree",

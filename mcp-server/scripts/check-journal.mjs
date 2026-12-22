@@ -29,9 +29,12 @@ const repoRoot = join(here, "..", "..");
 const handlerPath = join(repoRoot, "UnrealMCPBridge", "Source", "UnrealMCPBridge", "Private", "MCPCommandHandler.cpp");
 const journalPath = join(here, "..", "src", "journal.ts");
 
-/** The bridge's own dispatch chain: a command cannot be reached without appearing here. */
+// The bridge's own dispatch table: a command cannot be reached without appearing here. This read the
+// `Cmd == TEXT("...")` chain until that chain was replaced by a handler table (to lift the MSVC
+// C1061 nesting ceiling), at which point the old regex matched nothing and the guard would have
+// called every classified command stale.
 const bridgeCommands = [
-  ...new Set([...readFileSync(handlerPath, "utf8").matchAll(/Cmd\s*==\s*TEXT\("([a-z0-9_]+)"\)/g)].map((m) => m[1])),
+  ...new Set([...readFileSync(handlerPath, "utf8").matchAll(/Table\.Add\(TEXT\("([a-z0-9_]+)"\)/g)].map((m) => m[1])),
 ].sort();
 
 const journalSource = readFileSync(journalPath, "utf8");

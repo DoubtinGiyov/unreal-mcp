@@ -20,16 +20,16 @@ export const GROUP_COST_TOKENS: Record<string, number> = {
   edit: 6356,
   epic: 373,
   input: 1307,
-  maintenance: 5777,
+  maintenance: 8394,
   materials: 2283,
   runtime: 3709,
   scene: 5631,
-  ui: 2032,
+  ui: 2484,
   vfx: 698,
 };
 
 /** Everything enabled at once, for the rare job that genuinely needs the whole surface. */
-export const ALL_GROUPS_TOKENS = 49905;
+export const ALL_GROUPS_TOKENS = 52973;
 
 /** Naming the eight tools one Blueprint feature needs, instead of enabling the `core` group. */
 export const FEATURE_SET_TOKENS = 5292;

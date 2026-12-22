@@ -149,6 +149,8 @@ test("enabling a group makes exactly that group appear, and nothing else", async
     "unreal_add_widget",
     "unreal_list_widgets",
     "unreal_set_widget_property",
+    "unreal_set_widget_property_binding",
+    "unreal_list_widget_bindings",
   ];
   for (const ui of uiTools) {
     assert.ok(after.includes(ui), `${ui} did not appear after enabling "ui"`);
