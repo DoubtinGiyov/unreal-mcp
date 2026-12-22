@@ -24,6 +24,8 @@
 #include "EdGraph/EdGraphNode.h"
 #include "EdGraphSchema_K2.h"
 #include "Engine/Blueprint.h"
+#include "K2Node_CreateDelegate.h"
+#include "K2Node_CustomEvent.h"
 #include "K2Node_FunctionEntry.h"
 #include "K2Node_Variable.h"
 #include "K2Node_VariableGet.h"
@@ -750,6 +752,147 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleRenameFunction(const TSharedPt
 	return MCPResponse::Ok(Result);
 }
 
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleRenameEvent(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path, OldName, NewName;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path) ||
+		!Params->TryGetStringField(TEXT("eventName"), OldName) || OldName.IsEmpty())
+	{
+		return FailVar(Result, TEXT("missing_param"), TEXT("path and eventName are both required."));
+	}
+	if (!Params->TryGetStringField(TEXT("newName"), NewName) || NewName.IsEmpty())
+	{
+		return FailVar(Result, TEXT("missing_param"),
+			TEXT("newName is required - what the custom event should be called."));
+	}
+
+	FString LoadError;
+	UBlueprint* Blueprint = LoadBlueprintByPath(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	// Find the custom event by its declared name across every ubergraph page. Matched EXACTLY,
+	// including whitespace, for the same reason HandleRenameFunction does: a forgiving match would
+	// rename a different event than the caller named while reporting success.
+	UK2Node_CustomEvent* Target = nullptr;
+	TArray<FString> Candidates;
+	for (const TObjectPtr<UEdGraph>& Graph : Blueprint->UbergraphPages)
+	{
+		if (!Graph) continue;
+		for (UEdGraphNode* Node : Graph->Nodes)
+		{
+			UK2Node_CustomEvent* AsEvent = Cast<UK2Node_CustomEvent>(Node);
+			if (!AsEvent) continue;
+			const FString EventName = AsEvent->CustomFunctionName.ToString();
+			Candidates.Add(EventName);
+			if (EventName.Equals(OldName, ESearchCase::CaseSensitive))
+			{
+				Target = AsEvent;
+			}
+		}
+	}
+
+	if (!Target)
+	{
+		return FailVar(Result, TEXT("event_not_found"),
+			FString::Printf(
+				TEXT("No custom event named \"%s\" on this Blueprint. It declares: %s. Names are matched ")
+				TEXT("exactly, including spaces - pass the name with the space if it has one."),
+				*OldName, Candidates.Num() > 0 ? *FString::Join(Candidates, TEXT(", ")) : TEXT("(none)")));
+	}
+
+	if (NewName.Equals(OldName, ESearchCase::CaseSensitive))
+	{
+		return FailVar(Result, TEXT("no_change"),
+			FString::Printf(TEXT("\"%s\" is already its name. Nothing was done."), *OldName));
+	}
+	for (const FString& Existing : Candidates)
+	{
+		if (Existing.Equals(NewName, ESearchCase::CaseSensitive))
+		{
+			return FailVar(Result, TEXT("name_taken"),
+				FString::Printf(
+					TEXT("This Blueprint already has a custom event called \"%s\". Nothing has been changed."),
+					*NewName));
+		}
+	}
+	// A custom event shares its name with the function the compiler emits, so a clash with an existing
+	// function or macro graph would not compile. Catch it here rather than after a save.
+	for (const TObjectPtr<UEdGraph>& Graph : Blueprint->FunctionGraphs)
+	{
+		if (Graph && Graph->GetName().Equals(NewName, ESearchCase::CaseSensitive))
+		{
+			return FailVar(Result, TEXT("name_taken"),
+				FString::Printf(
+					TEXT("This Blueprint already has a function called \"%s\". Nothing has been changed."),
+					*NewName));
+		}
+	}
+	for (const TObjectPtr<UEdGraph>& Graph : Blueprint->MacroGraphs)
+	{
+		if (Graph && Graph->GetName().Equals(NewName, ESearchCase::CaseSensitive))
+		{
+			return FailVar(Result, TEXT("name_taken"),
+				FString::Printf(
+					TEXT("This Blueprint already has a macro called \"%s\". Nothing has been changed."),
+					*NewName));
+		}
+	}
+
+	const FScopedTransaction Transaction(NSLOCTEXT("UnrealMCPBridge", "MCPRenameEvent", "MCP: Rename Event"));
+	Blueprint->Modify();
+	Target->Modify();
+
+	// The engine's own rename path - what F2 on a custom event does. It updates CustomFunctionName, then
+	// marks the Blueprint structurally modified, which synchronously regenerates the skeleton; a
+	// CreateDelegate node whose SelectedFunctionGuid still resolves has its SelectedFunctionName
+	// refreshed by that, so its binding survives on its own. Measured, not assumed: a delegate bound
+	// this way reports 0 rebinds below, both ways round.
+	Target->OnRenameNode(NewName);
+
+	// The rebind below is the safety net for the case that does not get refreshed - a delegate whose
+	// binding is a name with no resolvable GUID. Those would be left pointing at a name that no longer
+	// exists, silently, because nothing errors when a delegate's target name is missing.
+
+
+	const FName NewFName(*NewName);
+	int32 DelegatesRebound = 0;
+	auto RebindDelegatesIn = [&](const TArray<TObjectPtr<UEdGraph>>& Graphs)
+	{
+		for (const TObjectPtr<UEdGraph>& Graph : Graphs)
+		{
+			if (!Graph) continue;
+			for (UEdGraphNode* Node : Graph->Nodes)
+			{
+				UK2Node_CreateDelegate* Delegate = Cast<UK2Node_CreateDelegate>(Node);
+				if (Delegate && Delegate->GetFunctionName().ToString().Equals(OldName, ESearchCase::CaseSensitive))
+				{
+					Delegate->Modify();
+					Delegate->SetFunction(NewFName);
+					Delegate->ReconstructNode();
+					DelegatesRebound += 1;
+				}
+			}
+		}
+	};
+	RebindDelegatesIn(Blueprint->UbergraphPages);
+	RebindDelegatesIn(Blueprint->FunctionGraphs);
+	RebindDelegatesIn(Blueprint->MacroGraphs);
+
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
+
+	Result->SetStringField(TEXT("from"), OldName);
+	Result->SetStringField(TEXT("to"), NewName);
+	Result->SetNumberField(TEXT("delegatesRebound"), DelegatesRebound);
+	Result->SetStringField(TEXT("next"),
+		TEXT("The event and its CreateDelegate nodes were renamed. compile_blueprint, then save_blueprint."));
+	return MCPResponse::Ok(Result);
+}
+
 TSharedRef<FJsonObject> FMCPCommandHandler::HandleRemoveVariable(const TSharedPtr<FJsonObject>& Params)
 {
 	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
@@ -1028,6 +1171,9 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleRenameLocalVariable(const TSha
 			TEXT("\"%s\" is not a local variable of \"%s\"."), *OldName, *FunctionName));
 	}
 
+	const FScopedTransaction Transaction(NSLOCTEXT("UnrealMCPBridge", "MCPRenameLocalVariable", "MCP: Rename Local Variable"));
+	Blueprint->Modify();
+
 	FBlueprintEditorUtils::RenameLocalVariable(Blueprint, Scope, FName(*OldName), FName(*NewName));
 
 	if (FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*OldName)) ||
@@ -1112,6 +1258,9 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleRemoveLocalVariable(const TSha
 			*Name, NodeCount, *FunctionName));
 	}
 
+	const FScopedTransaction Transaction(NSLOCTEXT("UnrealMCPBridge", "MCPRemoveLocalVariable", "MCP: Remove Local Variable"));
+	Blueprint->Modify();
+
 	FBlueprintEditorUtils::RemoveLocalVariable(Blueprint, Scope, FName(*Name));
 
 	if (FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*Name)))
@@ -1168,6 +1317,10 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleSetFunctionCategory(const TSha
 	const FText OldCategory = FBlueprintEditorUtils::GetGraphFunctionMetaData(Graph)
 		? FBlueprintEditorUtils::GetGraphFunctionMetaData(Graph)->Category
 		: FText::GetEmpty();
+
+	const FScopedTransaction Transaction(NSLOCTEXT("UnrealMCPBridge", "MCPSetFunctionCategory", "MCP: Set Function Category"));
+	Blueprint->Modify();
+	Graph->Modify();
 
 	FBlueprintEditorUtils::SetBlueprintFunctionOrMacroCategory(Graph, NewCategory);
 
@@ -1231,6 +1384,9 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleSetVariableCategory(const TSha
 
 	const FText NewCategory = FText::FromString(Category);
 	const FText OldCategory = FBlueprintEditorUtils::GetBlueprintVariableCategory(Blueprint, FName(*VariableName), Scope);
+
+	const FScopedTransaction Transaction(NSLOCTEXT("UnrealMCPBridge", "MCPSetVariableCategory", "MCP: Set Variable Category"));
+	Blueprint->Modify();
 
 	FBlueprintEditorUtils::SetBlueprintVariableCategory(Blueprint, FName(*VariableName), Scope, NewCategory);
 

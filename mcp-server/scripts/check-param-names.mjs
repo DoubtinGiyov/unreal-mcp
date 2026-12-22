@@ -34,7 +34,14 @@ const SYNONYMS = [
   // costing round trips. These come from measuring the whole surface rather than from taste -
   // `name` is on 34 tools, `nodeId` on 12, and connect_pins was the only tool of 126 spelling a
   // node id `sourceNodeId`.
-  { odd: "functionName", common: "name" },
+  //
+  // `functionName` -> `name` used to be one of them, on the ground that `name` was the more common
+  // spelling. That reversed: once the function-metadata and local-variable commands landed,
+  // `functionName` outnumbered `name`, and neither direction is honest now. Making the twelve tools
+  // that name a thing `name` also accept `functionName` would alias unrelated concepts; making the
+  // function commands accept a bare `name` beside `newName` and `eventName` would re-introduce the
+  // exact ambiguity this table exists to remove. The two spellings mean different things, so there
+  // is no majority to appeal to - the same conclusion connect_pins' from/to reaches below.
   // Found by using this server for a real feature and getting the name wrong, twice, after having
   // just read tools that spell it the other way. Ten tools take `match`; four took `query` and only
   // `query`. Four take `className`; unreal_list_actors was the only tool in the project spelling it
@@ -235,8 +242,8 @@ if (problems.length > 0) {
 // kept finding in other guards.
 //
 // SYNONYMS holds pairs; `split` holds concepts spelled more than one way. They overlap but are not
-// the same set: `functionName` -> `name` is an enforced pair whose two spellings normalise to
-// DIFFERENT concepts, so it is a pair without being a split.
+// the same set: `query` -> `match` and `classFilter` -> `className` are enforced pairs whose two
+// spellings normalise to DIFFERENT concepts, so they are pairs without being splits.
 const aliasedSplits = split.filter(([, spellings]) => covered(spellings)).length;
 console.log(
   `parameter names ok: ${tools.length} tools, ${spellingsByConcept.size} concepts, ` +

@@ -69,13 +69,18 @@ const problems = [];
 
 const dispatch = readFileSync(handlerPath, "utf8");
 
-// command -> handler function, straight out of the dispatch chain.
+// command -> handler function, straight out of the dispatch TABLE.
+//
+// This read a chain of `Cmd == TEXT("...")` comparisons until that chain was replaced by a lookup
+// table to lift the MSVC C1061 nesting ceiling. The old regex then matched nothing, which this
+// guard would have reported as "no pairs parsed" - had check:parity not failed on the same stale
+// assumption first. Both now read the table, which is the only place a command is dispatched from.
 const handlerFor = new Map();
-for (const match of dispatch.matchAll(/Cmd\s*==\s*TEXT\("([a-z0-9_]+)"\)\s*\)\s*\{\s*(?:Response\s*=\s*|return\s+)(Handle[A-Za-z0-9_]+)\s*\(/g)) {
+for (const match of dispatch.matchAll(/Table\.Add\(TEXT\("([a-z0-9_]+)"\),\s*&FMCPCommandHandler::([A-Za-z0-9_]+)\)/g)) {
   handlerFor.set(match[1], match[2]);
 }
 if (handlerFor.size === 0) {
-  problems.push("no command-to-handler pairs parsed from the dispatch chain - this guard has drifted from the C++");
+  problems.push("no command-to-handler pairs parsed from the dispatch table - this guard has drifted from the C++");
 }
 
 /** The body of a function, by counting braces from its opening one. */

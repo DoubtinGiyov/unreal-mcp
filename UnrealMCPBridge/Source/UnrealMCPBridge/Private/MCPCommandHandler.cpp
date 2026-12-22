@@ -1256,7 +1256,7 @@ TSharedRef<FJsonObject> FMCPCommandHandler::Dispatch(const TSharedRef<FJsonObjec
 		[]()
 		{
 			TMap<FString, TSharedRef<FJsonObject> (*)(const TSharedPtr<FJsonObject>&)> Table;
-			Table.Reserve(125);
+			Table.Reserve(126);
 			Table.Add(TEXT("run_batch"), &FMCPCommandHandler::HandleRunBatch);
 			Table.Add(TEXT("ping"), &FMCPCommandHandler::HandlePing);
 			Table.Add(TEXT("list_blueprints"), &FMCPCommandHandler::HandleListBlueprints);
@@ -1305,6 +1305,7 @@ TSharedRef<FJsonObject> FMCPCommandHandler::Dispatch(const TSharedRef<FJsonObjec
 			Table.Add(TEXT("duplicate_asset"), &FMCPCommandHandler::HandleDuplicateAsset);
 			Table.Add(TEXT("rename_variable"), &FMCPCommandHandler::HandleRenameVariable);
 			Table.Add(TEXT("rename_function"), &FMCPCommandHandler::HandleRenameFunction);
+			Table.Add(TEXT("rename_event"), &FMCPCommandHandler::HandleRenameEvent);
 			Table.Add(TEXT("remove_variable"), &FMCPCommandHandler::HandleRemoveVariable);
 			Table.Add(TEXT("rename_component"), &FMCPCommandHandler::HandleRenameComponent);
 			Table.Add(TEXT("create_asset"), &FMCPCommandHandler::HandleCreateAsset);

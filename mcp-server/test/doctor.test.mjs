@@ -59,6 +59,15 @@ const NOT_PROBED = new Set([
   "set_component_property", "set_data_table_row", "set_game_settings", "set_material_parameter", "set_pin_default_value",
   "set_widget_property", "spawn_actor", "start_pie", "stop_pie", "take_screenshot",
   "trace_function_calls", "trace_variable", "undo_history",
+  // The variable, function-metadata, local-variable and widget-binding commands. Most WRITE, and a
+  // probe sends no parameters - set_function_flags, set_variable_category and rename_event would
+  // change whichever asset they were aimed at. The reads among them (get_function_info,
+  // list_local_variables, list_widget_bindings) also need a `path` a parameterless probe cannot
+  // supply. Plugin freshness covers the whole set at once.
+  "rename_event", "set_variable_category", "set_function_category", "add_local_variable",
+  "remove_local_variable", "list_local_variables", "rename_local_variable", "set_function_flags",
+  "set_function_access", "set_function_metadata", "get_function_info", "set_widget_property_binding",
+  "list_widget_bindings",
 ]);
 
 
@@ -393,7 +402,9 @@ test("every bridge command is either probed or deliberately not, with a reason",
     join(REPO_ROOT, "UnrealMCPBridge/Source/UnrealMCPBridge/Private/MCPCommandHandler.cpp"),
     "utf8"
   );
-  const commands = new Set([...handler.matchAll(/Cmd\s*==\s*TEXT\("([a-z0-9_]+)"\)/g)].map((m) => m[1]));
+  const commands = new Set(
+    [...handler.matchAll(/Table\.Add\(TEXT\("([a-z0-9_]+)"\)/g)].map((m) => m[1])
+  );
   assert.ok(commands.size > 50, `expected to find the bridge's command list, found ${commands.size}`);
 
   const probed = new Set(FEATURE_PROBE_LIST.map((p) => p.cmd));

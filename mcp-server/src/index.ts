@@ -710,7 +710,7 @@ const TOOL_GROUPS: Record<string, string[]> = {
     "unreal_set_variable_replication",
     "unreal_set_variable_attributes",
   ],
-  ui: ["unreal_scaffold_widget", "unreal_create_widget_blueprint", "unreal_add_widget", "unreal_list_widgets", "unreal_set_widget_property"],
+  ui: ["unreal_scaffold_widget", "unreal_create_widget_blueprint", "unreal_add_widget", "unreal_list_widgets", "unreal_set_widget_property", "unreal_set_widget_property_binding", "unreal_list_widget_bindings"],
   materials: [
     "unreal_create_material",
     "unreal_build_material_graph",
@@ -762,7 +762,7 @@ const TOOL_GROUPS: Record<string, string[]> = {
   ],
   // trace_variable sits with find_references because they are the same question asked of different
   // things - "where is this used" - and a caller reaching for one usually wants the other.
-  maintenance: ["unreal_undo", "unreal_document_asset", "unreal_asset_status", "unreal_find_references", "unreal_trace_variable", "unreal_trace_function_calls", "unreal_set_variable_type", "unreal_create_asset", "unreal_delete_asset", "unreal_rename_asset", "unreal_duplicate_asset", "unreal_rename_variable", "unreal_rename_function", "unreal_remove_variable", "unreal_rename_component", "unreal_remove_component", "unreal_remove_function", "unreal_refresh_blueprint"],
+  maintenance: ["unreal_undo", "unreal_document_asset", "unreal_asset_status", "unreal_find_references", "unreal_trace_variable", "unreal_trace_function_calls", "unreal_set_variable_type", "unreal_create_asset", "unreal_delete_asset", "unreal_rename_asset", "unreal_duplicate_asset", "unreal_rename_variable", "unreal_rename_function", "unreal_rename_event", "unreal_remove_variable", "unreal_rename_component", "unreal_remove_component", "unreal_remove_function", "unreal_refresh_blueprint", "unreal_set_variable_category", "unreal_set_function_category", "unreal_set_function_flags", "unreal_set_function_access", "unreal_set_function_metadata", "unreal_get_function_info", "unreal_add_local_variable", "unreal_remove_local_variable", "unreal_list_local_variables", "unreal_rename_local_variable"],
   // Only compile_cpp. find_source stays in `core`, and the reason is worth writing down because the
   // obvious tidy-up is wrong: enabling "core" enables CORE_PROFILE_TOOLS, not this table's `core`
   // entry, and find_source is in that set. Moving it here would have changed what unreal_list_tools
@@ -5758,6 +5758,368 @@ register(
     try {
       const result = await bridge.send<Record<string, unknown>>("rename_function", { path, functionName, newName });
       return jsonResult(await savedAfter(result, path, save));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+register(
+  "unreal_rename_event",
+  {
+    title: "Rename a custom event, and the CreateDelegate nodes that bind it",
+    description:
+      "Renames a custom event. The engine's own rename changes the event's name; this also rebinds every " +
+      "CreateDelegate node that binds it.\n\n" +
+      "**The binding is stored by name.** Renaming the event on its own leaves each CreateDelegate node pointing " +
+      "at a name that no longer exists, and nothing errors - the binding simply stops working, in the one place " +
+      "the caller was not looking. This does both halves and reports how many were rebound.\n\n" +
+      "Names are matched EXACTLY, including whitespace. Refuses a name already used by another event, function or " +
+      "macro in the same Blueprint.",
+    inputSchema: {
+      path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
+      eventName: z.string().describe('Current custom-event name, exactly as it is - pass the space if it has one.'),
+      newName: z.string().describe('New name, e.g. "DoOnTask_Ended".'),
+      save: z.boolean().optional().describe("Save afterwards. Defaults to true; an unsaved rename reverts on restart."),
+    },
+  },
+  async ({ path, eventName, newName, save }) => {
+    try {
+      const result = await bridge.send<Record<string, unknown>>("rename_event", { path, eventName, newName });
+      return jsonResult(await savedAfter(result, path, save));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+register(
+  "unreal_set_variable_category",
+  {
+    title: "Set a Blueprint variable's Category",
+    description:
+      "Sets one variable's Category - the heading it sits under in the My Blueprint panel. The linter requires " +
+      "every declared variable to carry one, and this is the bridge's way to set it without opening the asset.\n\n" +
+      "Pass `functionName` to reach a LOCAL variable of that function; omit it for member variables and event " +
+      "dispatchers.",
+    inputSchema: {
+      path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
+      variableName: z.string().describe('The variable whose category to set.'),
+      category: z.string().describe('New category text, e.g. "Astra DonNavigation Tests".'),
+      functionName: z.string().optional().describe("Names the function whose LOCAL variable this is. Omit for a member variable."),
+      save: z.boolean().optional().describe("Save afterwards. Defaults to true."),
+    },
+  },
+  async ({ path, variableName, category, functionName, save }) => {
+    try {
+      const result = await bridge.send<Record<string, unknown>>("set_variable_category", {
+        path,
+        variableName,
+        category,
+        functionName,
+      });
+      return jsonResult(await savedAfter(result, path, save));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+register(
+  "unreal_set_function_category",
+  {
+    title: "Set a function, macro or event dispatcher Category",
+    description:
+      "Sets the Category on a function, macro or event-dispatcher graph. The linter requires every user-defined " +
+      "one to be on an allowed category list, and a missing category is a finding on every asset that has one.",
+    inputSchema: {
+      path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
+      functionName: z.string().describe("The function, macro or event dispatcher whose category to set."),
+      category: z.string().describe('New category text, e.g. "Astra DonNavigation Tests".'),
+      save: z.boolean().optional().describe("Save afterwards. Defaults to true."),
+    },
+  },
+  async ({ path, functionName, category, save }) => {
+    try {
+      const result = await bridge.send<Record<string, unknown>>("set_function_category", { path, functionName, category });
+      return jsonResult(await savedAfter(result, path, save));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+register(
+  "unreal_add_local_variable",
+  {
+    title: "Add a local variable to a function graph",
+    description:
+      "Adds a variable declared inside one function. A local variable is visible only to that graph and its value " +
+      "is gone when the function returns, which is what distinguishes it from a member variable.\n\n" +
+      "`type` uses the same spelling as unreal_add_variable - an int, float, bool, string, a class or struct " +
+      "reference, an enum, or a container such as <int> for an array.",
+    inputSchema: {
+      path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
+      functionName: z.string().describe("The function graph the variable belongs to."),
+      variableName: z.string().describe('The name for the new variable, e.g. "AccumulatedTime".'),
+      type: z.string().describe('Type descriptor, e.g. "int", "float", "bool", a class path, or "<int>" for an array.'),
+      defaultValue: z.string().optional().describe("Initial value, in Unreal literal syntax. Defaults to the type's zero."),
+      tooltip: z.string().optional().describe("Tooltip shown in the editor."),
+      save: z.boolean().optional().describe("Save afterwards. Defaults to true."),
+    },
+  },
+  async ({ path, functionName, variableName, type, defaultValue, tooltip, save }) => {
+    try {
+      const result = await bridge.send<Record<string, unknown>>("add_local_variable", {
+        path,
+        functionName,
+        variableName,
+        type,
+        defaultValue,
+        tooltip,
+      });
+      return jsonResult(await savedAfter(result, path, save));
+    } catch (err) {
+      return errorResult(err, typeHint(type));
+    }
+  }
+);
+
+register(
+  "unreal_remove_local_variable",
+  {
+    title: "Remove a local variable from a function graph",
+    description:
+      "Deletes a local variable. **Refuses while any node in the graph still reads or writes it**, naming the " +
+      "count, because the removal deletes those nodes too. Pass force:true when that is what you mean.",
+    inputSchema: {
+      path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
+      functionName: z.string().describe("The function graph the variable belongs to."),
+      variableName: z.string().describe("The local variable to remove."),
+      force: z.boolean().optional().describe("Remove it even though nodes still use it, deleting those nodes. Off by default."),
+      save: z.boolean().optional().describe("Save afterwards. Defaults to true."),
+    },
+  },
+  async ({ path, functionName, variableName, force, save }) => {
+    try {
+      const result = await bridge.send<Record<string, unknown>>("remove_local_variable", {
+        path,
+        functionName,
+        variableName,
+        force,
+      });
+      return jsonResult(await savedAfter(result, path, save));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+register(
+  "unreal_list_local_variables",
+  {
+    title: "List the local variables of a function graph",
+    description:
+      "Lists the local variables declared in a function graph, with their types and defaults. Omit `functionName` " +
+      "to list the local variables of every graph that can have them.",
+    inputSchema: {
+      path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
+      functionName: z.string().optional().describe("Limit to one function graph. Omit to list all of them."),
+    },
+  },
+  async ({ path, functionName }) => {
+    try {
+      return jsonResult(await bridge.send("list_local_variables", { path, functionName }));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+register(
+  "unreal_rename_local_variable",
+  {
+    title: "Rename a local variable",
+    description:
+      "Renames a local variable of a function graph, rebinding the nodes in that graph that read or write it. " +
+      "Names are matched exactly; a collision with a parameter or another local is refused by the editor.",
+    inputSchema: {
+      path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
+      functionName: z.string().describe("The function graph the variable belongs to."),
+      variableName: z.string().describe('Current name, exactly as it is.'),
+      newName: z.string().describe('New name.'),
+      save: z.boolean().optional().describe("Save afterwards. Defaults to true."),
+    },
+  },
+  async ({ path, functionName, variableName, newName, save }) => {
+    try {
+      const result = await bridge.send<Record<string, unknown>>("rename_local_variable", {
+        path,
+        functionName,
+        variableName,
+        newName,
+      });
+      return jsonResult(await savedAfter(result, path, save));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+register(
+  "unreal_set_function_flags",
+  {
+    title: "Set a function's Const and Pure flags",
+    description:
+      "Ticks Const and/or Pure on a user-defined function. Pure functions have no execution pins, which is what a " +
+      "UMG property binding requires - a binding filled by a non-pure function compiles straight to an error. " +
+      "Supply at least one of the two; only the ones you pass are touched.",
+    inputSchema: {
+      path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
+      functionName: z.string().describe("The function to change."),
+      pure: z.boolean().optional().describe("Set the Pure flag. Omit to leave it alone."),
+      const: z.boolean().optional().describe("Set the Const flag. Omit to leave it alone."),
+      save: z.boolean().optional().describe("Save afterwards. Defaults to true."),
+    },
+  },
+  async ({ path, functionName, pure, const: isConst, save }) => {
+    try {
+      const result = await bridge.send<Record<string, unknown>>("set_function_flags", {
+        path,
+        functionName,
+        pure,
+        const: isConst,
+      });
+      return jsonResult(await savedAfter(result, path, save));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+register(
+  "unreal_set_function_access",
+  {
+    title: "Set a function's access specifier",
+    description:
+      "Sets a function to public, protected or private. The linter treats a private function nothing calls as " +
+      "dead code, so this is both a visibility choice and what that rule reads.",
+    inputSchema: {
+      path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
+      functionName: z.string().describe("The function to change."),
+      access: z.enum(["public", "protected", "private"]).describe("The new access specifier."),
+      save: z.boolean().optional().describe("Save afterwards. Defaults to true."),
+    },
+  },
+  async ({ path, functionName, access, save }) => {
+    try {
+      const result = await bridge.send<Record<string, unknown>>("set_function_access", { path, functionName, access });
+      return jsonResult(await savedAfter(result, path, save));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+register(
+  "unreal_set_function_metadata",
+  {
+    title: "Set a function's Tooltip and Keywords",
+    description:
+      "Sets the Tooltip and/or Keywords on a user-defined function or macro, which is the search text and hover " +
+      "text in the node menu. Supply at least one of the two; only the ones you pass are touched.",
+    inputSchema: {
+      path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
+      functionName: z.string().describe("The function or macro to change."),
+      tooltip: z.string().optional().describe("New tooltip. Omit to leave it alone."),
+      keywords: z.string().optional().describe("Space-separated search keywords. Omit to leave it alone."),
+      save: z.boolean().optional().describe("Save afterwards. Defaults to true."),
+    },
+  },
+  async ({ path, functionName, tooltip, keywords, save }) => {
+    try {
+      const result = await bridge.send<Record<string, unknown>>("set_function_metadata", {
+        path,
+        functionName,
+        tooltip,
+        keywords,
+      });
+      return jsonResult(await savedAfter(result, path, save));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+register(
+  "unreal_get_function_info",
+  {
+    title: "Read every function's flags, access, category and metadata",
+    description:
+      "Answers what the linter reads about functions: each graph's Category, Tooltip, Keywords, access specifier, " +
+      "and Const/Pure flags. Pass `functionName` for one, or omit it for every function, macro and event dispatcher " +
+      "in the Blueprint.",
+    inputSchema: {
+      path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
+      functionName: z.string().optional().describe("One function, macro or event dispatcher. Omit to list all."),
+    },
+  },
+  async ({ path, functionName }) => {
+    try {
+      return jsonResult(await bridge.send("get_function_info", { path, functionName }));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+register(
+  "unreal_set_widget_property_binding",
+  {
+    title: "Bind a widget property to a function, or clear the binding",
+    description:
+      "Fills (or clears) a UMG property binding - the delegate a widget property is driven by each frame, such as " +
+      "a TextBlock's Text or a ProgressBar's Percent. Pass functionName to bind; omit it to REMOVE the binding, " +
+      "the same gesture as clearing the field in the details panel.\n\n" +
+      "A property binding must be filled by a pure function; one that is neither Pure nor Const is refused before " +
+      "anything is written, because it would compile straight to an error.",
+    inputSchema: {
+      path: z.string().describe('Widget Blueprint path; /Game/UI/W_Foo and /Game/UI/W_Foo.W_Foo both work.'),
+      widget: z.string().describe('Widget name, e.g. "HealthBar".'),
+      property: z.string().describe('Property name, e.g. "Percent". The binding resolves "<property>Delegate" on the widget.'),
+      functionName: z.string().optional().describe("Bind to this function. Omit to remove the binding."),
+      save: z.boolean().optional().describe("Save afterwards. Defaults to true."),
+    },
+  },
+  async ({ path, widget, property, functionName, save }) => {
+    try {
+      const result = await bridge.send<Record<string, unknown>>("set_widget_property_binding", {
+        path,
+        widget,
+        property,
+        functionName,
+      });
+      return jsonResult(await savedAfter(result, path, save));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+register(
+  "unreal_list_widget_bindings",
+  {
+    title: "List the property and event bindings in a Widget Blueprint",
+    description:
+      "Lists every binding a Widget Blueprint has: which widget property is driven by which function, and the " +
+      "event bindings too. An empty list is the honest answer to \"why is this label blank\".",
+    inputSchema: {
+      path: z.string().describe('Widget Blueprint path; /Game/UI/W_Foo and /Game/UI/W_Foo.W_Foo both work.'),
+    },
+  },
+  async ({ path }) => {
+    try {
+      return jsonResult(await bridge.send("list_widget_bindings", { path }));
     } catch (err) {
       return errorResult(err);
     }

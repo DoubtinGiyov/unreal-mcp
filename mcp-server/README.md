@@ -233,9 +233,9 @@ table cannot quietly go stale the way the standing instructions did.
 |---|---:|---|
 | `search` | 2535 | five tools; hand it a sentence or a preset name |
 | `minimal` | 4260 | ten tools, fixed, for a small local model |
-| `core` | 13283 | the authoring spine |
-| `lazy` | 13590 | `core` plus deferred groups |
-| `full` | 50669 | everything, for a model that can afford it |
+| `core` | 13282 | the authoring spine |
+| `lazy` | 13589 | `core` plus deferred groups |
+| `full` | 53737 | everything, for a model that can afford it |
 <!-- costs:end -->
 
 The three flagship journeys — a bug, a feature and a change, each run from the sentence a person
@@ -457,6 +457,17 @@ One distinction the tools state explicitly because it is the classic level-editi
 | `unreal_remove_function` | `remove_function` | Remove a function graph, refusing while anything still calls it unless forced. |
 | `unreal_rename_variable` | `rename_variable` | Rename a variable and rebind every GET and SET node that reads it, in every graph. Editing the descriptor by hand breaks the Blueprint. |
 | `unreal_rename_function` | `rename_function` | Renames a function or macro graph, and rebinds any variable whose RepNotify handler it was - a rename that does only the graph half leaves clients silently not reacting. |
+| `unreal_rename_event` | `rename_event` | Rename a custom event, and rebind the `CreateDelegate` nodes that bind it by name. Renaming the event alone leaves them pointing at a name that no longer exists, silently. |
+| `unreal_set_variable_category` | `set_variable_category` | Set a variable's Category, or a local variable's when `functionName` names its scope. The linter requires every declared variable to carry one. |
+| `unreal_set_function_category` | `set_function_category` | Set the Category on a function, macro or event dispatcher. A missing category is a finding on every asset that has one. |
+| `unreal_set_function_flags` | `set_function_flags` | Tick a function's Const and/or Pure flags. A UMG property binding must be filled by a pure function, so this is what makes one bindable. |
+| `unreal_set_function_access` | `set_function_access` | Set a function to `public`, `protected` or `private` — which is also what the "private function nothing calls" rule reads. |
+| `unreal_set_function_metadata` | `set_function_metadata` | Set a function's Tooltip and/or Keywords, the text behind the node menu's search and hover. |
+| `unreal_get_function_info` | `get_function_info` | Read every function's Category, Tooltip, Keywords, access and Const/Pure flags — the same facts the linter reads. |
+| `unreal_add_local_variable` | `add_local_variable` | Add a local variable to a function graph: visible only to that graph, gone when it returns. |
+| `unreal_remove_local_variable` | `remove_local_variable` | Remove a local variable, refusing while nodes in the graph still use it unless forced. |
+| `unreal_list_local_variables` | `list_local_variables` | List the local variables of a function graph with their types and defaults. |
+| `unreal_rename_local_variable` | `rename_local_variable` | Rename a local variable, rebinding the nodes in its graph that read or write it. |
 | `unreal_deduplicate_anim_transitions` | `deduplicate_anim_transitions` | Removes state-machine transitions that duplicate another exactly. Always keeps one, so it cannot strand a state. |
 | `unreal_remove_variable` | `remove_variable` | Delete a variable, refusing while graph nodes still use it unless forced — and naming which graphs. |
 | `unreal_rename_asset` | `rename_asset` | Rename or move an asset through the editor's asset tools, so every reference to the old path is fixed up. Moving the `.uasset` yourself breaks them silently. |
@@ -1374,6 +1385,8 @@ A game the user can see is mostly UI, and none of it used to be reachable throug
 | `unreal_add_widget` | `add_widget` | Add a widget under the root or a named panel: TextBlock, Button, Image, ProgressBar, boxes, overlays. |
 | `unreal_list_widgets` | `list_widgets` | The whole widget tree in depth-first order, with each widget's class, parent, depth, and slot class. |
 | `unreal_set_widget_property` | `set_widget_property` | Set a property on a widget, or on its layout slot with `onSlot: true`. |
+| `unreal_set_widget_property_binding` | `set_widget_property_binding` | Fill or clear a property binding: drive a widget's property each frame from a pure function's return value. |
+| `unreal_list_widget_bindings` | `list_widget_bindings` | Every property and event binding in a Widget Blueprint — which widget is driven by which function. |
 
 Two things about UMG trip up everyone meeting it for the first time, model or human, so the tools
 name both rather than letting you discover them by failure:
