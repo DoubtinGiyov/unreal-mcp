@@ -1246,481 +1246,149 @@ TSharedRef<FJsonObject> FMCPCommandHandler::Dispatch(const TSharedRef<FJsonObjec
 		return Response;
 	}
 
-	if (Cmd == TEXT("run_batch"))
-	{
-		Response = HandleRunBatch(Params);
-	}
-	else if (Cmd == TEXT("ping"))
-	{
-		Response = HandlePing(Params);
-	}
-	else if (Cmd == TEXT("list_blueprints"))
-	{
-		Response = HandleListBlueprints(Params);
-	}
-	else if (Cmd == TEXT("list_blueprint_graphs"))
-	{
-		Response = HandleListBlueprintGraphs(Params);
-	}
-	else if (Cmd == TEXT("read_blueprint_graph_summary"))
-	{
-		Response = HandleReadBlueprintGraphSummary(Params);
-	}
-	else if (Cmd == TEXT("read_blueprint_node_detail"))
-	{
-		Response = HandleReadBlueprintNodeDetail(Params);
-	}
-	else if (Cmd == TEXT("create_blueprint"))
-	{
-		Response = HandleCreateBlueprint(Params);
-	}
-	else if (Cmd == TEXT("add_node"))
-	{
-		Response = HandleAddNode(Params);
-	}
-	else if (Cmd == TEXT("connect_pins"))
-	{
-		Response = HandleConnectPins(Params);
-	}
-	else if (Cmd == TEXT("set_pin_default_value"))
-	{
-		Response = HandleSetPinDefaultValue(Params);
-	}
-	else if (Cmd == TEXT("remove_node"))
-	{
-		Response = HandleRemoveNode(Params);
-	}
-	else if (Cmd == TEXT("add_variable"))
-	{
-		Response = HandleAddVariable(Params);
-	}
-	else if (Cmd == TEXT("set_variable_replication"))
-	{
-		Response = HandleSetVariableReplication(Params);
-	}
-	else if (Cmd == TEXT("compile_blueprint"))
-	{
-		Response = HandleCompileBlueprint(Params);
-	}
-	else if (Cmd == TEXT("save_blueprint"))
-	{
-		Response = HandleSaveBlueprint(Params);
-	}
-	else if (Cmd == TEXT("search_project"))
-	{
-		Response = HandleSearchProject(Params);
-	}
-	else if (Cmd == TEXT("find_references"))
-	{
-		Response = HandleFindReferences(Params);
-	}
-	else if (Cmd == TEXT("get_project_overview"))
-	{
-		Response = HandleGetProjectOverview(Params);
-	}
-	else if (Cmd == TEXT("find_node"))
-	{
-		Response = HandleFindNode(Params);
-	}
-	else if (Cmd == TEXT("get_node_signature"))
-	{
-		Response = HandleGetNodeSignature(Params);
-	}
-	else if (Cmd == TEXT("create_function"))
-	{
-		Response = HandleCreateFunction(Params);
-	}
-	else if (Cmd == TEXT("organize_graph"))
-	{
-		Response = HandleOrganizeGraph(Params);
-	}
-	else if (Cmd == TEXT("build_graph"))
-	{
-		Response = HandleBuildGraph(Params);
-	}
-	else if (Cmd == TEXT("list_assets"))
-	{
-		Response = HandleListAssets(Params);
-	}
-	else if (Cmd == TEXT("create_level"))
-	{
-		Response = HandleCreateLevel(Params);
-	}
-	else if (Cmd == TEXT("set_game_settings"))
-	{
-		Response = HandleSetGameSettings(Params);
-	}
-	else if (Cmd == TEXT("describe_class"))
-	{
-		Response = HandleDescribeClass(Params);
-	}
-	else if (Cmd == TEXT("list_input_mappings"))
-	{
-		Response = HandleListInputMappings(Params);
-	}
-	else if (Cmd == TEXT("get_game_settings"))
-	{
-		Response = HandleGetGameSettings(Params);
-	}
-	else if (Cmd == TEXT("add_input_mapping"))
-	{
-		Response = HandleAddInputMapping(Params);
-	}
-	else if (Cmd == TEXT("start_pie"))
-	{
-		Response = HandleStartPie(Params);
-	}
-	else if (Cmd == TEXT("stop_pie"))
-	{
-		Response = HandleStopPie(Params);
-	}
-	else if (Cmd == TEXT("watch_runtime"))
-	{
-		Response = HandleWatchRuntime(Params);
-	}
-	else if (Cmd == TEXT("read_timeline"))
-	{
-		Response = HandleReadTimeline(Params);
-	}
-	else if (Cmd == TEXT("read_level_sequence"))
-	{
-		Response = HandleReadLevelSequence(Params);
-	}
-	else if (Cmd == TEXT("read_input_context"))
-	{
-		Response = HandleReadInputContext(Params);
-	}
-	else if (Cmd == TEXT("map_input_key"))
-	{
-		Response = HandleMapInputKey(Params);
-	}
-	else if (Cmd == TEXT("unmap_input_key"))
-	{
-		Response = HandleUnmapInputKey(Params);
-	}
-	else if (Cmd == TEXT("run_console_command"))
-	{
-		Response = HandleRunConsoleCommand(Params);
-	}
-	else if (Cmd == TEXT("live_coding_status"))
-	{
-		Response = HandleLiveCodingStatus(Params);
-	}
-	else if (Cmd == TEXT("live_coding_compile"))
-	{
-		Response = HandleLiveCodingCompile(Params);
-	}
-	else if (Cmd == TEXT("pie_status"))
-	{
-		Response = HandlePieStatus(Params);
-	}
-	else if (Cmd == TEXT("refresh_blueprint"))
-	{
-		Response = HandleRefreshBlueprint(Params);
-	}
-	else if (Cmd == TEXT("delete_asset"))
-	{
-		Response = HandleDeleteAsset(Params);
-	}
-	else if (Cmd == TEXT("rename_asset"))
-	{
-		Response = HandleRenameAsset(Params);
-	}
-	else if (Cmd == TEXT("duplicate_asset"))
-	{
-		Response = HandleDuplicateAsset(Params);
-	}
-	else if (Cmd == TEXT("rename_variable"))
-	{
-		Response = HandleRenameVariable(Params);
-	}
-	else if (Cmd == TEXT("rename_function"))
-	{
-		Response = HandleRenameFunction(Params);
-	}
-	else if (Cmd == TEXT("remove_variable"))
-	{
-		Response = HandleRemoveVariable(Params);
-	}
-	else if (Cmd == TEXT("rename_component"))
-	{
-		Response = HandleRenameComponent(Params);
-	}
-	else if (Cmd == TEXT("create_asset"))
-	{
-		Response = HandleCreateAsset(Params);
-	}
-	else if (Cmd == TEXT("set_variable_type"))
-	{
-		Response = HandleSetVariableType(Params);
-	}
-	else if (Cmd == TEXT("set_variable_attributes"))
-	{
-		Response = HandleSetVariableAttributes(Params);
-	}
-	else if (Cmd == TEXT("list_local_variables"))
-	{
-		Response = HandleListLocalVariables(Params);
-	}
-	else if (Cmd == TEXT("add_local_variable"))
-	{
-		Response = HandleAddLocalVariable(Params);
-	}
-	else if (Cmd == TEXT("rename_local_variable"))
-	{
-		Response = HandleRenameLocalVariable(Params);
-	}
-	else if (Cmd == TEXT("remove_local_variable"))
-	{
-		Response = HandleRemoveLocalVariable(Params);
-	}
-	else if (Cmd == TEXT("set_function_category"))
-	{
-		Response = HandleSetFunctionCategory(Params);
-	}
-	else if (Cmd == TEXT("set_variable_category"))
-	{
-		Response = HandleSetVariableCategory(Params);
-	}
-	else if (Cmd == TEXT("press_input"))
-	{
-		Response = HandleInjectInput(Params);
-	}
-	else if (Cmd == TEXT("pie_actors"))
-	{
-		Response = HandlePieActors(Params);
-	}
-	else if (Cmd == TEXT("teleport_actor"))
-	{
-		Response = HandleTeleportActor(Params);
-	}
-	else if (Cmd == TEXT("remove_component"))
-	{
-		Response = HandleRemoveComponent(Params);
-	}
-	else if (Cmd == TEXT("remove_function"))
-	{
-		Response = HandleRemoveFunction(Params);
-	}
-	else if (Cmd == TEXT("set_niagara_user_parameter"))
-	{
-		Response = HandleSetNiagaraUserParameter(Params);
-	}
-	else if (Cmd == TEXT("deduplicate_anim_transitions"))
-	{
-		Response = HandleDeduplicateAnimTransitions(Params);
-	}
-	else if (Cmd == TEXT("remove_struct_field"))
-	{
-		Response = HandleRemoveStructField(Params);
-	}
-	else if (Cmd == TEXT("rename_struct_field"))
-	{
-		Response = HandleRenameStructField(Params);
-	}
-	else if (Cmd == TEXT("remove_enum_entry"))
-	{
-		Response = HandleRemoveEnumEntry(Params);
-	}
-	else if (Cmd == TEXT("rename_enum_entry"))
-	{
-		Response = HandleRenameEnumEntry(Params);
-	}
-	else if (Cmd == TEXT("add_montage_notify"))
-	{
-		Response = HandleAddMontageNotify(Params);
-	}
-	else if (Cmd == TEXT("remove_montage_notify"))
-	{
-		Response = HandleRemoveMontageNotify(Params);
-	}
-	else if (Cmd == TEXT("open_level"))
-	{
-		Response = HandleOpenLevel(Params);
-	}
-	else if (Cmd == TEXT("spawn_actor"))
-	{
-		Response = HandleSpawnActor(Params);
-	}
-	else if (Cmd == TEXT("trace_function_calls"))
-	{
-		Response = HandleTraceFunctionCalls(Params);
-	}
-	else if (Cmd == TEXT("find_broken_names"))
-	{
-		Response = HandleFindBrokenNames(Params);
-	}
-	else if (Cmd == TEXT("trace_variable"))
-	{
-		Response = HandleTraceVariable(Params);
-	}
-	else if (Cmd == TEXT("read_niagara_system"))
-	{
-		Response = HandleReadNiagaraSystem(Params);
-	}
-	else if (Cmd == TEXT("read_behavior_tree"))
-	{
-		Response = HandleReadBehaviorTree(Params);
-	}
-	else if (Cmd == TEXT("read_anim_blueprint"))
-	{
-		Response = HandleReadAnimBlueprint(Params);
-	}
-	else if (Cmd == TEXT("read_class_defaults"))
-	{
-		Response = HandleReadClassDefaults(Params);
-	}
-	else if (Cmd == TEXT("read_asset_properties"))
-	{
-		Response = HandleReadAssetProperties(Params);
-	}
-	else if (Cmd == TEXT("set_asset_property"))
-	{
-		Response = HandleSetAssetProperty(Params);
-	}
-	else if (Cmd == TEXT("save_asset"))
-	{
-		Response = HandleSaveAsset(Params);
-	}
-	else if (Cmd == TEXT("save_level"))
-	{
-		Response = HandleSaveLevel(Params);
-	}
-	else if (Cmd == TEXT("add_component"))
-	{
-		Response = HandleAddComponent(Params);
-	}
-	else if (Cmd == TEXT("list_variables"))
-	{
-		Response = HandleListVariables(Params);
-	}
-	else if (Cmd == TEXT("list_components"))
-	{
-		Response = HandleListComponents(Params);
-	}
-	else if (Cmd == TEXT("set_component_property"))
-	{
-		Response = HandleSetComponentProperty(Params);
-	}
-	else if (Cmd == TEXT("set_class_default"))
-	{
-		Response = HandleSetClassDefault(Params);
-	}
-	else if (Cmd == TEXT("create_widget_blueprint"))
-	{
-		Response = HandleCreateWidgetBlueprint(Params);
-	}
-	else if (Cmd == TEXT("add_widget"))
-	{
-		Response = HandleAddWidget(Params);
-	}
-	else if (Cmd == TEXT("list_widgets"))
-	{
-		Response = HandleListWidgets(Params);
-	}
-	else if (Cmd == TEXT("set_widget_property"))
-	{
-		Response = HandleSetWidgetProperty(Params);
-	}
-	else if (Cmd == TEXT("create_data_table"))
-	{
-		Response = HandleCreateDataTable(Params);
-	}
-	else if (Cmd == TEXT("add_data_table_row"))
-	{
-		Response = HandleAddDataTableRow(Params);
-	}
-	else if (Cmd == TEXT("set_data_table_row"))
-	{
-		Response = HandleSetDataTableRow(Params);
-	}
-	else if (Cmd == TEXT("remove_data_table_row"))
-	{
-		Response = HandleRemoveDataTableRow(Params);
-	}
-	else if (Cmd == TEXT("take_screenshot"))
-	{
-		Response = HandleTakeScreenshot(Params);
-	}
-	else if (Cmd == TEXT("list_data_table_rows"))
-	{
-		Response = HandleListDataTableRows(Params);
-	}
-	else if (Cmd == TEXT("create_struct"))
-	{
-		Response = HandleCreateStruct(Params);
-	}
-	else if (Cmd == TEXT("add_struct_field"))
-	{
-		Response = HandleAddStructField(Params);
-	}
-	else if (Cmd == TEXT("list_struct_fields"))
-	{
-		Response = HandleListStructFields(Params);
-	}
-	else if (Cmd == TEXT("create_enum"))
-	{
-		Response = HandleCreateEnum(Params);
-	}
-	else if (Cmd == TEXT("add_enum_entry"))
-	{
-		Response = HandleAddEnumEntry(Params);
-	}
-	else if (Cmd == TEXT("list_enum_entries"))
-	{
-		Response = HandleListEnumEntries(Params);
-	}
-	else if (Cmd == TEXT("import_asset"))
-	{
-		Response = HandleImportAsset(Params);
-	}
-	else if (Cmd == TEXT("build_material_graph"))
-	{
-		Response = HandleBuildMaterialGraph(Params);
-	}
-	else if (Cmd == TEXT("create_material"))
-	{
-		Response = HandleCreateMaterial(Params);
-	}
-	else if (Cmd == TEXT("create_material_instance"))
-	{
-		Response = HandleCreateMaterialInstance(Params);
-	}
-	else if (Cmd == TEXT("set_material_parameter"))
-	{
-		Response = HandleSetMaterialParameter(Params);
-	}
-	else if (Cmd == TEXT("list_material_parameters"))
-	{
-		Response = HandleListMaterialParameters(Params);
-	}
-	else if (Cmd == TEXT("list_actors"))
-	{
-		Response = HandleListActors(Params);
-	}
-	else if (Cmd == TEXT("set_actor_property"))
-	{
-		Response = HandleSetActorProperty(Params);
-	}
-	else if (Cmd == TEXT("delete_actor"))
-	{
-		Response = HandleDeleteActor(Params);
-	}
-	else if (Cmd == TEXT("undo_history"))
-	{
-		Response = HandleUndoHistory(Params);
-	}
-	else if (Cmd == TEXT("undo"))
-	{
-		Response = HandleUndo(Params);
-	}
-	else if (Cmd == TEXT("project_health"))
-	{
-		Response = HandleProjectHealth(Params);
-	}
-	else if (Cmd == TEXT("asset_status"))
-	{
-		Response = HandleAssetStatus(Params);
+	// Commands are looked up in a table rather than compared in a chain of a hundred-odd branches.
+	//
+	// The chain was load-bearing and fragile at once. MSVC gives up at C1061 "compiler limit: blocks
+	// nested too deeply" once the else-if tower passes roughly that many levels - which is why the
+	// hundred-and-first command could not be added at all. A table has no depth to exceed, and it
+	// cannot be silently shadowed the way a duplicate branch can.
+	static const TMap<FString, TSharedRef<FJsonObject> (*)(const TSharedPtr<FJsonObject>&)> Handlers =
+		[]()
+		{
+			TMap<FString, TSharedRef<FJsonObject> (*)(const TSharedPtr<FJsonObject>&)> Table;
+			Table.Reserve(125);
+			Table.Add(TEXT("run_batch"), &FMCPCommandHandler::HandleRunBatch);
+			Table.Add(TEXT("ping"), &FMCPCommandHandler::HandlePing);
+			Table.Add(TEXT("list_blueprints"), &FMCPCommandHandler::HandleListBlueprints);
+			Table.Add(TEXT("list_blueprint_graphs"), &FMCPCommandHandler::HandleListBlueprintGraphs);
+			Table.Add(TEXT("read_blueprint_graph_summary"), &FMCPCommandHandler::HandleReadBlueprintGraphSummary);
+			Table.Add(TEXT("read_blueprint_node_detail"), &FMCPCommandHandler::HandleReadBlueprintNodeDetail);
+			Table.Add(TEXT("create_blueprint"), &FMCPCommandHandler::HandleCreateBlueprint);
+			Table.Add(TEXT("add_node"), &FMCPCommandHandler::HandleAddNode);
+			Table.Add(TEXT("connect_pins"), &FMCPCommandHandler::HandleConnectPins);
+			Table.Add(TEXT("set_pin_default_value"), &FMCPCommandHandler::HandleSetPinDefaultValue);
+			Table.Add(TEXT("remove_node"), &FMCPCommandHandler::HandleRemoveNode);
+			Table.Add(TEXT("add_variable"), &FMCPCommandHandler::HandleAddVariable);
+			Table.Add(TEXT("set_variable_replication"), &FMCPCommandHandler::HandleSetVariableReplication);
+			Table.Add(TEXT("compile_blueprint"), &FMCPCommandHandler::HandleCompileBlueprint);
+			Table.Add(TEXT("save_blueprint"), &FMCPCommandHandler::HandleSaveBlueprint);
+			Table.Add(TEXT("search_project"), &FMCPCommandHandler::HandleSearchProject);
+			Table.Add(TEXT("find_references"), &FMCPCommandHandler::HandleFindReferences);
+			Table.Add(TEXT("get_project_overview"), &FMCPCommandHandler::HandleGetProjectOverview);
+			Table.Add(TEXT("find_node"), &FMCPCommandHandler::HandleFindNode);
+			Table.Add(TEXT("get_node_signature"), &FMCPCommandHandler::HandleGetNodeSignature);
+			Table.Add(TEXT("create_function"), &FMCPCommandHandler::HandleCreateFunction);
+			Table.Add(TEXT("organize_graph"), &FMCPCommandHandler::HandleOrganizeGraph);
+			Table.Add(TEXT("build_graph"), &FMCPCommandHandler::HandleBuildGraph);
+			Table.Add(TEXT("list_assets"), &FMCPCommandHandler::HandleListAssets);
+			Table.Add(TEXT("create_level"), &FMCPCommandHandler::HandleCreateLevel);
+			Table.Add(TEXT("set_game_settings"), &FMCPCommandHandler::HandleSetGameSettings);
+			Table.Add(TEXT("describe_class"), &FMCPCommandHandler::HandleDescribeClass);
+			Table.Add(TEXT("list_input_mappings"), &FMCPCommandHandler::HandleListInputMappings);
+			Table.Add(TEXT("get_game_settings"), &FMCPCommandHandler::HandleGetGameSettings);
+			Table.Add(TEXT("add_input_mapping"), &FMCPCommandHandler::HandleAddInputMapping);
+			Table.Add(TEXT("start_pie"), &FMCPCommandHandler::HandleStartPie);
+			Table.Add(TEXT("stop_pie"), &FMCPCommandHandler::HandleStopPie);
+			Table.Add(TEXT("watch_runtime"), &FMCPCommandHandler::HandleWatchRuntime);
+			Table.Add(TEXT("read_timeline"), &FMCPCommandHandler::HandleReadTimeline);
+			Table.Add(TEXT("read_level_sequence"), &FMCPCommandHandler::HandleReadLevelSequence);
+			Table.Add(TEXT("read_input_context"), &FMCPCommandHandler::HandleReadInputContext);
+			Table.Add(TEXT("map_input_key"), &FMCPCommandHandler::HandleMapInputKey);
+			Table.Add(TEXT("unmap_input_key"), &FMCPCommandHandler::HandleUnmapInputKey);
+			Table.Add(TEXT("run_console_command"), &FMCPCommandHandler::HandleRunConsoleCommand);
+			Table.Add(TEXT("live_coding_status"), &FMCPCommandHandler::HandleLiveCodingStatus);
+			Table.Add(TEXT("live_coding_compile"), &FMCPCommandHandler::HandleLiveCodingCompile);
+			Table.Add(TEXT("pie_status"), &FMCPCommandHandler::HandlePieStatus);
+			Table.Add(TEXT("refresh_blueprint"), &FMCPCommandHandler::HandleRefreshBlueprint);
+			Table.Add(TEXT("delete_asset"), &FMCPCommandHandler::HandleDeleteAsset);
+			Table.Add(TEXT("rename_asset"), &FMCPCommandHandler::HandleRenameAsset);
+			Table.Add(TEXT("duplicate_asset"), &FMCPCommandHandler::HandleDuplicateAsset);
+			Table.Add(TEXT("rename_variable"), &FMCPCommandHandler::HandleRenameVariable);
+			Table.Add(TEXT("rename_function"), &FMCPCommandHandler::HandleRenameFunction);
+			Table.Add(TEXT("remove_variable"), &FMCPCommandHandler::HandleRemoveVariable);
+			Table.Add(TEXT("rename_component"), &FMCPCommandHandler::HandleRenameComponent);
+			Table.Add(TEXT("create_asset"), &FMCPCommandHandler::HandleCreateAsset);
+			Table.Add(TEXT("set_variable_type"), &FMCPCommandHandler::HandleSetVariableType);
+			Table.Add(TEXT("set_variable_attributes"), &FMCPCommandHandler::HandleSetVariableAttributes);
+			Table.Add(TEXT("list_local_variables"), &FMCPCommandHandler::HandleListLocalVariables);
+			Table.Add(TEXT("add_local_variable"), &FMCPCommandHandler::HandleAddLocalVariable);
+			Table.Add(TEXT("rename_local_variable"), &FMCPCommandHandler::HandleRenameLocalVariable);
+			Table.Add(TEXT("remove_local_variable"), &FMCPCommandHandler::HandleRemoveLocalVariable);
+			Table.Add(TEXT("set_function_category"), &FMCPCommandHandler::HandleSetFunctionCategory);
+			Table.Add(TEXT("set_variable_category"), &FMCPCommandHandler::HandleSetVariableCategory);
+			Table.Add(TEXT("set_function_flags"), &FMCPCommandHandler::HandleSetFunctionFlags);
+			Table.Add(TEXT("set_function_access"), &FMCPCommandHandler::HandleSetFunctionAccess);
+			Table.Add(TEXT("set_function_metadata"), &FMCPCommandHandler::HandleSetFunctionMetadata);
+			Table.Add(TEXT("get_function_info"), &FMCPCommandHandler::HandleGetFunctionInfo);
+			Table.Add(TEXT("set_widget_property_binding"), &FMCPCommandHandler::HandleSetWidgetPropertyBinding);
+			Table.Add(TEXT("list_widget_bindings"), &FMCPCommandHandler::HandleListWidgetBindings);
+			Table.Add(TEXT("press_input"), &FMCPCommandHandler::HandleInjectInput);
+			Table.Add(TEXT("pie_actors"), &FMCPCommandHandler::HandlePieActors);
+			Table.Add(TEXT("teleport_actor"), &FMCPCommandHandler::HandleTeleportActor);
+			Table.Add(TEXT("remove_component"), &FMCPCommandHandler::HandleRemoveComponent);
+			Table.Add(TEXT("remove_function"), &FMCPCommandHandler::HandleRemoveFunction);
+			Table.Add(TEXT("set_niagara_user_parameter"), &FMCPCommandHandler::HandleSetNiagaraUserParameter);
+			Table.Add(TEXT("deduplicate_anim_transitions"), &FMCPCommandHandler::HandleDeduplicateAnimTransitions);
+			Table.Add(TEXT("remove_struct_field"), &FMCPCommandHandler::HandleRemoveStructField);
+			Table.Add(TEXT("rename_struct_field"), &FMCPCommandHandler::HandleRenameStructField);
+			Table.Add(TEXT("remove_enum_entry"), &FMCPCommandHandler::HandleRemoveEnumEntry);
+			Table.Add(TEXT("rename_enum_entry"), &FMCPCommandHandler::HandleRenameEnumEntry);
+			Table.Add(TEXT("add_montage_notify"), &FMCPCommandHandler::HandleAddMontageNotify);
+			Table.Add(TEXT("remove_montage_notify"), &FMCPCommandHandler::HandleRemoveMontageNotify);
+			Table.Add(TEXT("open_level"), &FMCPCommandHandler::HandleOpenLevel);
+			Table.Add(TEXT("spawn_actor"), &FMCPCommandHandler::HandleSpawnActor);
+			Table.Add(TEXT("trace_function_calls"), &FMCPCommandHandler::HandleTraceFunctionCalls);
+			Table.Add(TEXT("find_broken_names"), &FMCPCommandHandler::HandleFindBrokenNames);
+			Table.Add(TEXT("trace_variable"), &FMCPCommandHandler::HandleTraceVariable);
+			Table.Add(TEXT("read_niagara_system"), &FMCPCommandHandler::HandleReadNiagaraSystem);
+			Table.Add(TEXT("read_behavior_tree"), &FMCPCommandHandler::HandleReadBehaviorTree);
+			Table.Add(TEXT("read_anim_blueprint"), &FMCPCommandHandler::HandleReadAnimBlueprint);
+			Table.Add(TEXT("read_class_defaults"), &FMCPCommandHandler::HandleReadClassDefaults);
+			Table.Add(TEXT("read_asset_properties"), &FMCPCommandHandler::HandleReadAssetProperties);
+			Table.Add(TEXT("set_asset_property"), &FMCPCommandHandler::HandleSetAssetProperty);
+			Table.Add(TEXT("save_asset"), &FMCPCommandHandler::HandleSaveAsset);
+			Table.Add(TEXT("save_level"), &FMCPCommandHandler::HandleSaveLevel);
+			Table.Add(TEXT("add_component"), &FMCPCommandHandler::HandleAddComponent);
+			Table.Add(TEXT("list_variables"), &FMCPCommandHandler::HandleListVariables);
+			Table.Add(TEXT("list_components"), &FMCPCommandHandler::HandleListComponents);
+			Table.Add(TEXT("set_component_property"), &FMCPCommandHandler::HandleSetComponentProperty);
+			Table.Add(TEXT("set_class_default"), &FMCPCommandHandler::HandleSetClassDefault);
+			Table.Add(TEXT("create_widget_blueprint"), &FMCPCommandHandler::HandleCreateWidgetBlueprint);
+			Table.Add(TEXT("add_widget"), &FMCPCommandHandler::HandleAddWidget);
+			Table.Add(TEXT("list_widgets"), &FMCPCommandHandler::HandleListWidgets);
+			Table.Add(TEXT("set_widget_property"), &FMCPCommandHandler::HandleSetWidgetProperty);
+			Table.Add(TEXT("create_data_table"), &FMCPCommandHandler::HandleCreateDataTable);
+			Table.Add(TEXT("add_data_table_row"), &FMCPCommandHandler::HandleAddDataTableRow);
+			Table.Add(TEXT("set_data_table_row"), &FMCPCommandHandler::HandleSetDataTableRow);
+			Table.Add(TEXT("remove_data_table_row"), &FMCPCommandHandler::HandleRemoveDataTableRow);
+			Table.Add(TEXT("take_screenshot"), &FMCPCommandHandler::HandleTakeScreenshot);
+			Table.Add(TEXT("list_data_table_rows"), &FMCPCommandHandler::HandleListDataTableRows);
+			Table.Add(TEXT("create_struct"), &FMCPCommandHandler::HandleCreateStruct);
+			Table.Add(TEXT("add_struct_field"), &FMCPCommandHandler::HandleAddStructField);
+			Table.Add(TEXT("list_struct_fields"), &FMCPCommandHandler::HandleListStructFields);
+			Table.Add(TEXT("create_enum"), &FMCPCommandHandler::HandleCreateEnum);
+			Table.Add(TEXT("add_enum_entry"), &FMCPCommandHandler::HandleAddEnumEntry);
+			Table.Add(TEXT("list_enum_entries"), &FMCPCommandHandler::HandleListEnumEntries);
+			Table.Add(TEXT("import_asset"), &FMCPCommandHandler::HandleImportAsset);
+			Table.Add(TEXT("build_material_graph"), &FMCPCommandHandler::HandleBuildMaterialGraph);
+			Table.Add(TEXT("create_material"), &FMCPCommandHandler::HandleCreateMaterial);
+			Table.Add(TEXT("create_material_instance"), &FMCPCommandHandler::HandleCreateMaterialInstance);
+			Table.Add(TEXT("set_material_parameter"), &FMCPCommandHandler::HandleSetMaterialParameter);
+			Table.Add(TEXT("list_material_parameters"), &FMCPCommandHandler::HandleListMaterialParameters);
+			Table.Add(TEXT("list_actors"), &FMCPCommandHandler::HandleListActors);
+			Table.Add(TEXT("set_actor_property"), &FMCPCommandHandler::HandleSetActorProperty);
+			Table.Add(TEXT("delete_actor"), &FMCPCommandHandler::HandleDeleteActor);
+			Table.Add(TEXT("undo_history"), &FMCPCommandHandler::HandleUndoHistory);
+			Table.Add(TEXT("undo"), &FMCPCommandHandler::HandleUndo);
+			Table.Add(TEXT("project_health"), &FMCPCommandHandler::HandleProjectHealth);
+			Table.Add(TEXT("asset_status"), &FMCPCommandHandler::HandleAssetStatus);
+			return Table;
+		}();
+
+	auto Handler = Handlers.Find(Cmd);
+	if (Handler)
+	{
+		Response = (*Handler)(Params);
 	}
 	else
 	{
