@@ -107,6 +107,10 @@ export const FEATURE_PROBE_LIST: Array<{ cmd: string; feature: string }> = [
     { cmd: "create_data_table", feature: "Data Tables" },
     { cmd: "save_asset", feature: "saving anything that is not a Blueprint" },
     { cmd: "set_variable_replication", feature: "changing a variable's replication" },
+    // Safe to probe: it refuses a request with no path/variableName before it opens a transaction or
+    // reads an attribute, so the reply separates "this command does not exist" from "you gave it
+    // nothing".
+    { cmd: "set_variable_attributes", feature: "changing a variable's private/instance-editable/read-only/expose attributes" },
     { cmd: "watch_runtime", feature: "watching values change during Play-In-Editor" },
     { cmd: "run_console_command", feature: "the console - ce, Ke, cheats, cvars, stat" },
     { cmd: "read_level_sequence", feature: "reading what a Level Sequence animates" },

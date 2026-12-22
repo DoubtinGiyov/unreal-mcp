@@ -708,6 +708,7 @@ const TOOL_GROUPS: Record<string, string[]> = {
     "unreal_review_layout",
     "unreal_tidy_layout",
     "unreal_set_variable_replication",
+    "unreal_set_variable_attributes",
   ],
   ui: ["unreal_scaffold_widget", "unreal_create_widget_blueprint", "unreal_add_widget", "unreal_list_widgets", "unreal_set_widget_property"],
   materials: [
@@ -2181,6 +2182,45 @@ register(
   async ({ path, variableName, mode }) => {
     try {
       return jsonResult(await bridge.send("set_variable_replication", { path, variableName, mode }));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
+register(
+  "unreal_set_variable_attributes",
+  {
+    title: "Change a variable's access attributes",
+    description:
+      "Sets a Blueprint variable's access attributes in one call: `private`, `instanceEditable`, `readOnly`, " +
+      "`exposeOnSpawn`, `exposeToCinematics`. Only the ones you pass are touched. add_variable sets type, category " +
+      "and replication; this is the other half, which the editor ticks by hand and nothing else could set. Private " +
+      "hides it from subclasses, Expose on Spawn adds a pin on SpawnActor. Only variables this Blueprint declares " +
+      "can change. Compile after.",
+    inputSchema: {
+      path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
+      variableName: z.string().describe("Variable to change. unreal_list_variables names the ones this Blueprint has."),
+      private: z.boolean().optional().describe("Hide it from subclasses (Private)."),
+      instanceEditable: z.boolean().optional().describe("Set per placed instance (Instance Editable)."),
+      readOnly: z.boolean().optional().describe("Blueprint Read Only."),
+      exposeOnSpawn: z.boolean().optional().describe("Add a pin on SpawnActor."),
+      exposeToCinematics: z.boolean().optional().describe("Let Sequencer animate it."),
+    },
+  },
+  async ({ path, variableName, private: isPrivate, instanceEditable, readOnly, exposeOnSpawn, exposeToCinematics }) => {
+    try {
+      return jsonResult(
+        await bridge.send("set_variable_attributes", {
+          path,
+          variableName,
+          private: isPrivate,
+          instanceEditable,
+          readOnly,
+          exposeOnSpawn,
+          exposeToCinematics,
+        })
+      );
     } catch (err) {
       return errorResult(err);
     }

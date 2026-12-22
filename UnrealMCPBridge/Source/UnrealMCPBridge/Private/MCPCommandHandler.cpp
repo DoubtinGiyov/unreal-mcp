@@ -1454,6 +1454,10 @@ TSharedRef<FJsonObject> FMCPCommandHandler::Dispatch(const TSharedRef<FJsonObjec
 	{
 		Response = HandleSetVariableType(Params);
 	}
+	else if (Cmd == TEXT("set_variable_attributes"))
+	{
+		Response = HandleSetVariableAttributes(Params);
+	}
 	else if (Cmd == TEXT("press_input"))
 	{
 		Response = HandleInjectInput(Params);
