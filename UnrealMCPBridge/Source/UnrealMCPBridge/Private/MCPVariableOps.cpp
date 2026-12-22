@@ -22,7 +22,10 @@
 #include "EdGraph/EdGraphNode.h"
 #include "EdGraphSchema_K2.h"
 #include "Engine/Blueprint.h"
+#include "K2Node_FunctionEntry.h"
 #include "K2Node_Variable.h"
+#include "K2Node_VariableGet.h"
+#include "K2Node_VariableSet.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "ScopedTransaction.h"
 #include "UObject/UnrealType.h"
@@ -112,6 +115,85 @@ namespace
 				TEXT("from a C++ parent cannot be renamed or removed here - change it in the parent class."),
 				*Name, *Known));
 		return false;
+	}
+
+	/**
+	 * The top level function graph with this name, or nullptr.
+	 *
+	 * FBlueprintEditorUtils is graph-based rather than name-based, so a caller holding a function name
+	 * (the thing a person says out loud) has to turn it into the graph first. GetTopLevelGraph so a
+	 * collapsed/child graph resolves to the function it belongs to.
+	 */
+	UEdGraph* FindFunctionGraph(UBlueprint* Blueprint, const FString& FunctionName)
+	{
+		TArray<UEdGraph*> Graphs;
+		Blueprint->GetAllGraphs(Graphs);
+		for (UEdGraph* Graph : Graphs)
+		{
+			if (Graph && Graph->GetName() == FunctionName)
+			{
+				return FBlueprintEditorUtils::GetTopLevelGraph(Graph);
+			}
+		}
+		return nullptr;
+	}
+
+	/** True when this graph is a function graph, which is the only kind that can own local variables. */
+	bool GraphSupportsLocalVariables(UEdGraph* Graph)
+	{
+		return Graph && Graph->GetSchema() && Graph->GetSchema()->GetGraphType(Graph) == GT_Function;
+	}
+
+	/**
+	 * The UStruct that scopes a function graph's local variables - the UFunction the graph compiles into.
+	 *
+	 * Every local-variable API in FBlueprintEditorUtils takes this rather than the graph, and it
+	 * resolves it by name (FindScopeGraph compares Graph->GetFName() with InScope->GetFName()), so the
+	 * UFunction is the thing. It lives on the skeleton class and is named exactly after the graph; if
+	 * the Blueprint has never compiled there is no skeleton and the local variables cannot be reached.
+	 */
+	UFunction* ResolveLocalScope(UBlueprint* Blueprint, UEdGraph* FunctionGraph)
+	{
+		if (!FunctionGraph || !Blueprint->SkeletonGeneratedClass)
+		{
+			return nullptr;
+		}
+		return FindUField<UFunction>(Blueprint->SkeletonGeneratedClass, FunctionGraph->GetFName());
+	}
+
+	/** Every function graph name, so a not-found error can say what does exist. */
+	FString FunctionGraphNames(UBlueprint* Blueprint)
+	{
+		TArray<FString> Names;
+		TArray<UEdGraph*> Graphs;
+		Blueprint->GetAllGraphs(Graphs);
+		for (UEdGraph* Graph : Graphs)
+		{
+			if (GraphSupportsLocalVariables(Graph))
+			{
+				Names.Add(Graph->GetName());
+			}
+		}
+		return Names.Num() > 0 ? FString::Join(Names, TEXT(", ")) : FString(TEXT("(no function graphs)"));
+	}
+
+	/** The type of a local variable as the one-line string add_local_variable accepts back. */
+	FString LocalVariableTypeToString(const FBPVariableDescription& Var)
+	{
+		FString Type = Var.VarType.PinCategory.ToString();
+		if (Var.VarType.ContainerType == EPinContainerType::Array)
+		{
+			Type += TEXT(" (array)");
+		}
+		else if (Var.VarType.ContainerType == EPinContainerType::Set)
+		{
+			Type += TEXT(" (set)");
+		}
+		else if (Var.VarType.ContainerType == EPinContainerType::Map)
+		{
+			Type += TEXT(" (map)");
+		}
+		return Type;
 	}
 }
 
@@ -694,5 +776,441 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleRemoveVariable(const TSharedPt
 
 	Result->SetStringField(TEXT("removed"), Name);
 	Result->SetNumberField(TEXT("nodesRemoved"), Nodes);
+	return MCPResponse::Ok(Result);
+}
+
+// ---------------------------------------------------------------------------
+// Function-local variables
+//
+// A Blueprint function can own variables that exist only inside it, stored on the
+// UK2Node_FunctionEntry of the graph rather than in Blueprint->NewVariables. The whole authoring
+// surface treated these as invisible: list_variables reads NewVariables and so reported a
+// function-library Blueprint as declaring nothing, and add_variable has nowhere to put one. The
+// linter enforces naming and "variable used" rules on them, so a graph could be non-compliant in a
+// way no command could see or fix.
+//
+// Macros are the exception: FBlueprintEditorUtils::DoesSupportLocalVariables is true only for
+// GT_Function, so SortArray-style macros in a macro library genuinely cannot hold locals, and a
+// caller asking for one should be told that rather than given a name that does nothing.
+// ---------------------------------------------------------------------------
+
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleListLocalVariables(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path))
+	{
+		return FailVar(Result, TEXT("missing_param"), TEXT("path is required."));
+	}
+
+	FString LoadError;
+	UBlueprint* Blueprint = LoadBlueprintByPath(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	FString OnlyFunction;
+	Params->TryGetStringField(TEXT("functionName"), OnlyFunction);
+
+	TArray<TSharedPtr<FJsonValue>> VarList;
+	TArray<UEdGraph*> Graphs;
+	Blueprint->GetAllGraphs(Graphs);
+	for (UEdGraph* Graph : Graphs)
+	{
+		if (!GraphSupportsLocalVariables(Graph))
+		{
+			continue;
+		}
+		if (!OnlyFunction.IsEmpty() && Graph->GetName() != OnlyFunction)
+		{
+			continue;
+		}
+		TArray<UK2Node_FunctionEntry*> Entries;
+		Graph->GetNodesOfClass<UK2Node_FunctionEntry>(Entries);
+		for (UK2Node_FunctionEntry* Entry : Entries)
+		{
+			for (const FBPVariableDescription& Var : Entry->LocalVariables)
+			{
+				TSharedRef<FJsonObject> Item = MakeShared<FJsonObject>();
+				Item->SetStringField(TEXT("function"), Graph->GetName());
+				Item->SetStringField(TEXT("variable"), Var.VarName.ToString());
+				Item->SetStringField(TEXT("type"), LocalVariableTypeToString(Var));
+				Item->SetStringField(TEXT("guid"), Var.VarGuid.ToString());
+				if (Var.HasMetaData(FBlueprintMetadata::MD_Tooltip))
+				{
+					Item->SetStringField(TEXT("tooltip"), Var.GetMetaData(FBlueprintMetadata::MD_Tooltip));
+				}
+				VarList.Add(MakeShared<FJsonValueObject>(Item));
+			}
+		}
+	}
+
+	Result->SetStringField(TEXT("path"), Blueprint->GetPathName());
+	Result->SetNumberField(TEXT("count"), VarList.Num());
+	Result->SetArrayField(TEXT("variables"), VarList);
+	return MCPResponse::Ok(Result);
+}
+
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleAddLocalVariable(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path, FunctionName, VariableName, Type;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path) ||
+		!Params->TryGetStringField(TEXT("functionName"), FunctionName) || FunctionName.IsEmpty() ||
+		!Params->TryGetStringField(TEXT("variableName"), VariableName) || VariableName.IsEmpty() ||
+		!Params->TryGetStringField(TEXT("type"), Type) || Type.IsEmpty())
+	{
+		return FailVar(Result, TEXT("missing_param"),
+			TEXT("path, functionName, variableName and type are all required."));
+	}
+
+	FString LoadError;
+	UBlueprint* Blueprint = LoadBlueprintByPath(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	UEdGraph* Graph = FindFunctionGraph(Blueprint, FunctionName);
+	if (!Graph)
+	{
+		return FailVar(Result, TEXT("function_not_found"), FString::Printf(
+			TEXT("This Blueprint has no graph called \"%s\". Its function graphs are: %s"),
+			*FunctionName, *FunctionGraphNames(Blueprint)));
+	}
+	if (!GraphSupportsLocalVariables(Graph))
+	{
+		// The macro case, named explicitly: the request is reasonable and the engine simply does not
+		// allow it, so "unsupported" with the reason beats a silent no-op.
+		return FailVar(Result, TEXT("not_a_function"), FString::Printf(
+			TEXT("\"%s\" is not a function graph (macros cannot own local variables - this is a limit of ")
+			TEXT("the engine, not of this command). Bind the value to a parameter or a member variable."),
+			*FunctionName));
+	}
+
+	UFunction* Scope = ResolveLocalScope(Blueprint, Graph);
+	if (!Scope)
+	{
+		return FailVar(Result, TEXT("local_scope_unavailable"), FString::Printf(
+			TEXT("Could not resolve the function object for \"%s\" (the Blueprint has no generated skeleton ")
+			TEXT("class yet). Compile the Blueprint first, then call this again."), *FunctionName));
+	}
+
+	const FName VarFName(*VariableName);
+	if (FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, VarFName))
+	{
+		return FailVar(Result, TEXT("variable_exists"), FString::Printf(
+			TEXT("\"%s\" already exists as a local variable of \"%s\"."), *VariableName, *FunctionName));
+	}
+
+	FEdGraphPinType PinType;
+	FString TypeError;
+	if (!ResolvePinType(Type, PinType, TypeError))
+	{
+		return FailVar(Result, TEXT("bad_type"), TypeError);
+	}
+
+	FString DefaultValue;
+	Params->TryGetStringField(TEXT("defaultValue"), DefaultValue);
+
+	const FScopedTransaction Transaction(NSLOCTEXT("UnrealMCPBridge", "MCPAddLocalVariable", "MCP: Add Local Variable"));
+	Blueprint->Modify();
+
+	if (!FBlueprintEditorUtils::AddLocalVariable(Blueprint, Graph, VarFName, PinType, DefaultValue))
+	{
+		return FailVar(Result, TEXT("add_failed"), FString::Printf(
+			TEXT("The editor declined to add \"%s\" to \"%s\"."), *VariableName, *FunctionName));
+	}
+
+	FString Tooltip;
+	if (Params->TryGetStringField(TEXT("tooltip"), Tooltip) && !Tooltip.IsEmpty())
+	{
+		if (FBPVariableDescription* Added = FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, VarFName))
+		{
+			Added->SetMetaData(FBlueprintMetadata::MD_Tooltip, Tooltip);
+		}
+	}
+
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
+
+	FBPVariableDescription* Added = FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, VarFName);
+
+	Result->SetStringField(TEXT("function"), FunctionName);
+	Result->SetStringField(TEXT("variable"), VariableName);
+	Result->SetStringField(TEXT("type"), Type);
+	if (Added)
+	{
+		Result->SetStringField(TEXT("guid"), Added->VarGuid.ToString());
+	}
+	Result->SetStringField(TEXT("next"),
+		TEXT("Compile this Blueprint so the local variable reaches its generated function, then save it. ")
+		TEXT("To use it in the graph, add a VariableGet or VariableSet node with functionName set to this graph."));
+	return MCPResponse::Ok(Result);
+}
+
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleRenameLocalVariable(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path, FunctionName, OldName, NewName;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path) ||
+		!Params->TryGetStringField(TEXT("functionName"), FunctionName) || FunctionName.IsEmpty() ||
+		!Params->TryGetStringField(TEXT("variableName"), OldName) || OldName.IsEmpty() ||
+		!Params->TryGetStringField(TEXT("newName"), NewName) || NewName.IsEmpty())
+	{
+		return FailVar(Result, TEXT("missing_param"),
+			TEXT("path, functionName, variableName and newName are all required."));
+	}
+
+	FString LoadError;
+	UBlueprint* Blueprint = LoadBlueprintByPath(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	UEdGraph* Graph = FindFunctionGraph(Blueprint, FunctionName);
+	if (!Graph)
+	{
+		return FailVar(Result, TEXT("function_not_found"), FString::Printf(
+			TEXT("This Blueprint has no graph called \"%s\". Its function graphs are: %s"),
+			*FunctionName, *FunctionGraphNames(Blueprint)));
+	}
+
+	UFunction* Scope = ResolveLocalScope(Blueprint, Graph);
+	if (!Scope)
+	{
+		return FailVar(Result, TEXT("local_scope_unavailable"), FString::Printf(
+			TEXT("Could not resolve the function object for \"%s\". Compile the Blueprint first."), *FunctionName));
+	}
+
+	if (!FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*OldName)))
+	{
+		return FailVar(Result, TEXT("variable_not_found"), FString::Printf(
+			TEXT("\"%s\" is not a local variable of \"%s\"."), *OldName, *FunctionName));
+	}
+
+	FBlueprintEditorUtils::RenameLocalVariable(Blueprint, Scope, FName(*OldName), FName(*NewName));
+
+	if (FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*OldName)) ||
+		!FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*NewName)))
+	{
+		return FailVar(Result, TEXT("rename_failed"), FString::Printf(
+			TEXT("The editor did not rename \"%s\" to \"%s\" (usually a collision with a parameter or ")
+			TEXT("another local variable)."), *OldName, *NewName));
+	}
+
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
+
+	Result->SetStringField(TEXT("function"), FunctionName);
+	Result->SetStringField(TEXT("from"), OldName);
+	Result->SetStringField(TEXT("to"), NewName);
+	Result->SetStringField(TEXT("next"), TEXT("Compile this Blueprint, then save it."));
+	return MCPResponse::Ok(Result);
+}
+
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleRemoveLocalVariable(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path, FunctionName, Name;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path) ||
+		!Params->TryGetStringField(TEXT("functionName"), FunctionName) || FunctionName.IsEmpty() ||
+		!Params->TryGetStringField(TEXT("variableName"), Name) || Name.IsEmpty())
+	{
+		return FailVar(Result, TEXT("missing_param"), TEXT("path, functionName and variableName are all required."));
+	}
+
+	FString LoadError;
+	UBlueprint* Blueprint = LoadBlueprintByPath(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	UEdGraph* Graph = FindFunctionGraph(Blueprint, FunctionName);
+	if (!Graph)
+	{
+		return FailVar(Result, TEXT("function_not_found"), FString::Printf(
+			TEXT("This Blueprint has no graph called \"%s\". Its function graphs are: %s"),
+			*FunctionName, *FunctionGraphNames(Blueprint)));
+	}
+
+	UFunction* Scope = ResolveLocalScope(Blueprint, Graph);
+	if (!Scope)
+	{
+		return FailVar(Result, TEXT("local_scope_unavailable"), FString::Printf(
+			TEXT("Could not resolve the function object for \"%s\". Compile the Blueprint first."), *FunctionName));
+	}
+
+	if (!FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*Name)))
+	{
+		return FailVar(Result, TEXT("variable_not_found"), FString::Printf(
+			TEXT("\"%s\" is not a local variable of \"%s\"."), *Name, *FunctionName));
+	}
+
+	// Counted before the removal, because "N nodes read it" is what makes this a tidy-up or a
+	// breakage, and RemoveLocalVariable takes those nodes with it.
+	int32 NodeCount = 0;
+	for (UEdGraphNode* Node : Graph->Nodes)
+	{
+		if (UK2Node_Variable* VarNode = Cast<UK2Node_Variable>(Node))
+		{
+			if (VarNode->GetVarName() == FName(*Name))
+			{
+				++NodeCount;
+			}
+		}
+	}
+
+	bool bForce = false;
+	Params->TryGetBoolField(TEXT("force"), bForce);
+	if (NodeCount > 0 && !bForce)
+	{
+		Result->SetNumberField(TEXT("nodeCount"), NodeCount);
+		return FailVar(Result, TEXT("variable_in_use"), FString::Printf(
+			TEXT("\"%s\" is read or written by %d node(s) in \"%s\", which the removal deletes too. Pass ")
+			TEXT("force:true if that is what you mean. Nothing has been changed."),
+			*Name, NodeCount, *FunctionName));
+	}
+
+	FBlueprintEditorUtils::RemoveLocalVariable(Blueprint, Scope, FName(*Name));
+
+	if (FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*Name)))
+	{
+		return FailVar(Result, TEXT("remove_failed"), FString::Printf(
+			TEXT("The editor did not remove \"%s\". Nothing has been changed."), *Name));
+	}
+
+	Result->SetStringField(TEXT("function"), FunctionName);
+	Result->SetStringField(TEXT("removed"), Name);
+	Result->SetNumberField(TEXT("nodesRemoved"), NodeCount);
+	return MCPResponse::Ok(Result);
+}
+
+// ---------------------------------------------------------------------------
+// Categories
+//
+// The linter requires every user-defined function, macro and event dispatcher to carry a Category,
+// and that category to be on an allowed list. There was no command for either, so every Blueprint
+// that failed the rule had to be fixed by opening it. Both setters are the editor's own (the same
+// ones SMyBlueprint calls when you edit the field), so the metadata and the compiled UFunction stay
+// in step.
+// ---------------------------------------------------------------------------
+
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleSetFunctionCategory(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path, FunctionName, Category;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path) ||
+		!Params->TryGetStringField(TEXT("functionName"), FunctionName) || FunctionName.IsEmpty() ||
+		!Params->TryGetStringField(TEXT("category"), Category) || Category.IsEmpty())
+	{
+		return FailVar(Result, TEXT("missing_param"), TEXT("path, functionName and category are all required."));
+	}
+
+	FString LoadError;
+	UBlueprint* Blueprint = LoadBlueprintByPath(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	// Not restricted to function graphs on purpose: SetBlueprintFunctionOrMacroCategory is the same
+	// call for a macro, and it is the editor's own path for both.
+	UEdGraph* Graph = FindFunctionGraph(Blueprint, FunctionName);
+	if (!Graph)
+	{
+		return FailVar(Result, TEXT("function_not_found"), FString::Printf(
+			TEXT("This Blueprint has no graph called \"%s\"."), *FunctionName));
+	}
+
+	const FText NewCategory = FText::FromString(Category);
+	const FText OldCategory = FBlueprintEditorUtils::GetGraphFunctionMetaData(Graph)
+		? FBlueprintEditorUtils::GetGraphFunctionMetaData(Graph)->Category
+		: FText::GetEmpty();
+
+	FBlueprintEditorUtils::SetBlueprintFunctionOrMacroCategory(Graph, NewCategory);
+
+	// Asked afterwards, not assumed: SetBlueprintFunctionOrMacroCategory silently does nothing when
+	// the graph has no function metadata block.
+	FKismetUserDeclaredFunctionMetadata* MetaData = FBlueprintEditorUtils::GetGraphFunctionMetaData(Graph);
+	const FText NowCategory = MetaData ? MetaData->Category : FText::GetEmpty();
+
+	Result->SetStringField(TEXT("function"), FunctionName);
+	Result->SetStringField(TEXT("from"), OldCategory.ToString());
+	Result->SetStringField(TEXT("to"), NowCategory.ToString());
+	if (!NowCategory.EqualTo(NewCategory))
+	{
+		return FailVar(Result, TEXT("category_not_set"), FString::Printf(
+			TEXT("The category of \"%s\" is still \"%s\" - the graph has no function metadata block to set ")
+			TEXT("(is \"%s\" really a function or macro graph?)."), *FunctionName, *NowCategory.ToString(), *FunctionName));
+	}
+
+	Result->SetStringField(TEXT("next"), TEXT("Compile this Blueprint, then save it."));
+	return MCPResponse::Ok(Result);
+}
+
+TSharedRef<FJsonObject> FMCPCommandHandler::HandleSetVariableCategory(const TSharedPtr<FJsonObject>& Params)
+{
+	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
+
+	FString Path, VariableName, Category;
+	if (!Params.IsValid() || !Params->TryGetStringField(TEXT("path"), Path) ||
+		!Params->TryGetStringField(TEXT("variableName"), VariableName) || VariableName.IsEmpty() ||
+		!Params->TryGetStringField(TEXT("category"), Category) || Category.IsEmpty())
+	{
+		return FailVar(Result, TEXT("missing_param"), TEXT("path, variableName and category are all required."));
+	}
+
+	FString LoadError;
+	UBlueprint* Blueprint = LoadBlueprintByPath(Path, LoadError);
+	if (!Blueprint)
+	{
+		return FailVar(Result, TEXT("blueprint_not_found"), LoadError);
+	}
+
+	// functionName switches this to a local variable and names the scope. Absent, InLocalVarScope
+	// stays null and the call covers member variables and event dispatchers.
+	FString FunctionName;
+	UStruct* Scope = nullptr;
+	if (Params->TryGetStringField(TEXT("functionName"), FunctionName) && !FunctionName.IsEmpty())
+	{
+		UEdGraph* Graph = FindFunctionGraph(Blueprint, FunctionName);
+		if (!Graph)
+		{
+			return FailVar(Result, TEXT("function_not_found"), FString::Printf(
+				TEXT("This Blueprint has no graph called \"%s\"."), *FunctionName));
+		}
+		Scope = ResolveLocalScope(Blueprint, Graph);
+		if (!Scope)
+		{
+			return FailVar(Result, TEXT("local_scope_unavailable"), FString::Printf(
+				TEXT("Could not resolve the function object for \"%s\". Compile the Blueprint first."), *FunctionName));
+		}
+	}
+
+	const FText NewCategory = FText::FromString(Category);
+	const FText OldCategory = FBlueprintEditorUtils::GetBlueprintVariableCategory(Blueprint, FName(*VariableName), Scope);
+
+	FBlueprintEditorUtils::SetBlueprintVariableCategory(Blueprint, FName(*VariableName), Scope, NewCategory);
+
+	const FText NowCategory = FBlueprintEditorUtils::GetBlueprintVariableCategory(Blueprint, FName(*VariableName), Scope);
+
+	Result->SetStringField(TEXT("variable"), VariableName);
+	Result->SetStringField(TEXT("from"), OldCategory.ToString());
+	Result->SetStringField(TEXT("to"), NowCategory.ToString());
+	if (!NowCategory.EqualTo(NewCategory))
+	{
+		return FailVar(Result, TEXT("category_not_set"), FString::Printf(
+			TEXT("The category of \"%s\" is still \"%s\" - it is neither a variable this Blueprint declares ")
+			TEXT("nor a local variable of the named function."), *VariableName, *NowCategory.ToString()));
+	}
+
+	Result->SetStringField(TEXT("next"), TEXT("Compile this Blueprint, then save it."));
 	return MCPResponse::Ok(Result);
 }

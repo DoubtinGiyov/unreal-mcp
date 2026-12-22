@@ -1458,6 +1458,30 @@ TSharedRef<FJsonObject> FMCPCommandHandler::Dispatch(const TSharedRef<FJsonObjec
 	{
 		Response = HandleSetVariableAttributes(Params);
 	}
+	else if (Cmd == TEXT("list_local_variables"))
+	{
+		Response = HandleListLocalVariables(Params);
+	}
+	else if (Cmd == TEXT("add_local_variable"))
+	{
+		Response = HandleAddLocalVariable(Params);
+	}
+	else if (Cmd == TEXT("rename_local_variable"))
+	{
+		Response = HandleRenameLocalVariable(Params);
+	}
+	else if (Cmd == TEXT("remove_local_variable"))
+	{
+		Response = HandleRemoveLocalVariable(Params);
+	}
+	else if (Cmd == TEXT("set_function_category"))
+	{
+		Response = HandleSetFunctionCategory(Params);
+	}
+	else if (Cmd == TEXT("set_variable_category"))
+	{
+		Response = HandleSetVariableCategory(Params);
+	}
 	else if (Cmd == TEXT("press_input"))
 	{
 		Response = HandleInjectInput(Params);
@@ -2847,6 +2871,59 @@ TSharedRef<FJsonObject> FMCPCommandHandler::AddNodeCore(UBlueprint* Blueprint, U
 
 		const FName VarFName(*VariableName);
 
+		// A function-local variable is bound to the UFunction that owns it, which is named after its
+		// graph. That is a different lookup from a member variable - the bare name cannot say which is
+		// meant - so it is opted into with functionName. Without this a local variable the linter cares
+		// about could be created but never used in a graph.
+		FString FunctionScope;
+		FString OwnerClassName;
+		if (Params->TryGetStringField(TEXT("functionName"), FunctionScope) && !FunctionScope.IsEmpty())
+		{
+			UEdGraph* FunctionGraph = nullptr;
+			TArray<UEdGraph*> AllGraphs;
+			Blueprint->GetAllGraphs(AllGraphs);
+			for (UEdGraph* Candidate : AllGraphs)
+			{
+				if (Candidate && Candidate->GetName() == FunctionScope)
+				{
+					FunctionGraph = FBlueprintEditorUtils::GetTopLevelGraph(Candidate);
+					break;
+				}
+			}
+			if (!FunctionGraph)
+			{
+				return MakeErrorResponse(FString::Printf(
+					TEXT("function_not_found: this Blueprint has no graph called \"%s\"."), *FunctionScope));
+			}
+			UFunction* LocalScope = Blueprint->SkeletonGeneratedClass
+				? FindUField<UFunction>(Blueprint->SkeletonGeneratedClass, FunctionGraph->GetFName())
+				: nullptr;
+			if (!LocalScope)
+			{
+				return MakeErrorResponse(FString::Printf(
+					TEXT("local_scope_unavailable: could not resolve the function object for \"%s\". Compile ")
+					TEXT("the Blueprint first, then add the local variable node."), *FunctionScope));
+			}
+			const FGuid LocalGuid = FBlueprintEditorUtils::FindLocalVariableGuidByName(Blueprint, LocalScope, VarFName);
+			if (!LocalGuid.IsValid())
+			{
+				return MakeErrorResponse(FString::Printf(
+					TEXT("local_variable_not_found: \"%s\" is not a local variable of \"%s\". Add it with ")
+					TEXT("add_local_variable first."), *VariableName, *FunctionScope));
+			}
+			if (NodeType == TEXT("VariableGet"))
+			{
+				UK2Node_VariableGet* GetNode = NewObject<UK2Node_VariableGet>(Graph);
+				GetNode->VariableReference.SetLocalMember(VarFName, LocalScope, LocalGuid);
+				NewNode = GetNode;
+			}
+			else
+			{
+				UK2Node_VariableSet* SetNode = NewObject<UK2Node_VariableSet>(Graph);
+				SetNode->VariableReference.SetLocalMember(VarFName, LocalScope, LocalGuid);
+				NewNode = SetNode;
+			}
+		}
 		// A variable on ANOTHER object, read through a cast - "get ServerSkinMemory off the
 		// AVS_GameInstance we just cast to". Without this a graph can only ever touch its own
 		// Blueprint's variables, which rules out most of what real Blueprints do: every cast
@@ -2854,8 +2931,7 @@ TSharedRef<FJsonObject> FMCPCommandHandler::AddNodeCore(UBlueprint* Blueprint, U
 		//
 		// SetExternalMember rather than SetSelfMember, and then the node's `self` pin is wired to
 		// the cast result exactly as a human would wire it.
-		FString OwnerClassName;
-		if (Params->TryGetStringField(TEXT("ownerClass"), OwnerClassName) && !OwnerClassName.IsEmpty())
+		else if (Params->TryGetStringField(TEXT("ownerClass"), OwnerClassName) && !OwnerClassName.IsEmpty())
 		{
 			FString OwnerClassError;
 			UClass* OwnerClass = ResolveClassByName(OwnerClassName, OwnerClassError);

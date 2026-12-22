@@ -143,6 +143,18 @@ private:
 	static TSharedRef<FJsonObject> HandleSetVariableType(const TSharedPtr<FJsonObject>& Params);
 	/** Set a Blueprint variable's access attributes: private, instance editable, read only, expose on spawn, expose to cinematics. */
 	static TSharedRef<FJsonObject> HandleSetVariableAttributes(const TSharedPtr<FJsonObject>& Params);
+	/** List the function-local variables of a Blueprint (stored on the FunctionEntry, invisible to list_variables). */
+	static TSharedRef<FJsonObject> HandleListLocalVariables(const TSharedPtr<FJsonObject>& Params);
+	/** Add a function-local variable to a function graph. */
+	static TSharedRef<FJsonObject> HandleAddLocalVariable(const TSharedPtr<FJsonObject>& Params);
+	/** Rename a function-local variable, rebinding the Get and Set nodes in its graph. */
+	static TSharedRef<FJsonObject> HandleRenameLocalVariable(const TSharedPtr<FJsonObject>& Params);
+	/** Remove a function-local variable, refusing while nodes still use it unless forced. */
+	static TSharedRef<FJsonObject> HandleRemoveLocalVariable(const TSharedPtr<FJsonObject>& Params);
+	/** Set the Category of a function or macro graph. */
+	static TSharedRef<FJsonObject> HandleSetFunctionCategory(const TSharedPtr<FJsonObject>& Params);
+	/** Set the Category of a variable or event dispatcher, member or function-local. */
+	static TSharedRef<FJsonObject> HandleSetVariableCategory(const TSharedPtr<FJsonObject>& Params);
 	static TSharedRef<FJsonObject> HandleInjectInput(const TSharedPtr<FJsonObject>& Params);
 	static TSharedRef<FJsonObject> HandlePieActors(const TSharedPtr<FJsonObject>& Params);
 	static TSharedRef<FJsonObject> HandleTeleportActor(const TSharedPtr<FJsonObject>& Params);
