@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const SERVER = "F:/MCP/unreal-mcp/mcp-server/dist/index.js";
 
 function client() {
-  const child = spawn(process.execPath, [SERVER], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, MCP_PROFILE: "full" } });
+  const child = spawn(process.execPath, [SERVER], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, UNREAL_MCP_PROFILE: "full" } });
   let buf = "";
   const pending = new Map();
   child.stdout.on("data", (d) => {

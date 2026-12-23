@@ -28,6 +28,28 @@ export interface ScaffoldVariable {
   name: string;
   type: string;
   defaultValue?: string;
+  /**
+   * Everything a variable can carry at creation.
+   *
+   * `create_blueprint` alone builds an EMPTY Blueprint, and the whole point of this call is that a
+   * model which manages exactly one successful call still finishes a feature. A model that has to
+   * follow the scaffold with one `unreal_set_variable_attributes` per non-default variable is back
+   * to the multi-call plan this exists to remove - and the failure mode is silent, because a
+   * variable left private when it should be public looks correct until somebody subclasses it.
+   *
+   * `category`, `defaultValue`, `replicated` and `repNotify` go to `add_variable`, which names them
+   * at creation; the access flags have no creation parameter on the bridge and are applied with one
+   * `set_variable_attributes` after the variable exists, only when at least one was given.
+   */
+  category?: string;
+  replicated?: boolean;
+  repNotify?: boolean;
+  private?: boolean;
+  instanceEditable?: boolean;
+  /** Blueprint Read Only. Named `readOnly` because that is the parameter `set_variable_attributes` takes. */
+  readOnly?: boolean;
+  exposeOnSpawn?: boolean;
+  exposeToCinematics?: boolean;
 }
 
 export interface ScaffoldComponent {
@@ -99,13 +121,37 @@ export async function scaffoldBlueprint(bridge: BridgeLike, spec: ScaffoldSpec):
   // --- state before behaviour --------------------------------------------------------------------
   for (const variable of spec.variables ?? []) {
     try {
+      const { name, type, defaultValue, category, replicated, repNotify } = variable;
       await bridge.send("add_variable", {
         path: objectPath,
-        variableName: variable.name,
-        type: variable.type,
-        defaultValue: variable.defaultValue,
+        variableName: name,
+        type,
+        category,
+        defaultValue,
+        replicated,
+        repNotify,
       });
-      result.variablesAdded.push(variable.name);
+      result.variablesAdded.push(name);
+
+      // The access flags have no creation parameter on the bridge, so they are a second call - but
+      // made HERE, by the server, rather than left as a follow-up the caller has to remember. Only
+      // when at least one was given, so the ordinary variable pays nothing.
+      const attributes = {
+        private: variable.private,
+        instanceEditable: variable.instanceEditable,
+        readOnly: variable.readOnly,
+        exposeOnSpawn: variable.exposeOnSpawn,
+        exposeToCinematics: variable.exposeToCinematics,
+      };
+      if (Object.values(attributes).some((value) => value !== undefined)) {
+        try {
+          await bridge.send("set_variable_attributes", { path: objectPath, variableName: name, ...attributes });
+        } catch (err) {
+          // The variable exists; only its flags did not land, so it is reported against the flags
+          // rather than pretending the variable itself failed.
+          result.failures.push({ step: `variable ${name} attributes`, error: message(err) });
+        }
+      }
     } catch (err) {
       // One bad variable should not cost the caller the whole feature; it is reported and the rest
       // proceeds, because a partially built Blueprint you can see is more useful than nothing.

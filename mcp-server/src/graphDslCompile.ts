@@ -45,6 +45,7 @@ export interface BuildNode {
     | "Self";
   eventName?: string;
   functionName?: string;
+  className?: string;
   variableName?: string;
   targetClass?: string;
   macroName?: string;
@@ -169,20 +170,13 @@ const isContinuation = (f: Form): f is List => isList(f) && head(f).startsWith("
  * engine events are listed and everything else is assumed custom - which is the safe direction,
  * because a custom event with an engine name is a mistake either way.
  */
-const ENGINE_EVENTS = new Set(
-  [
-    "ReceiveBeginPlay", "BeginPlay", "EventBeginPlay",
-    "ReceiveTick", "Tick", "EventTick",
-    "ReceiveEndPlay", "EndPlay", "EventEndPlay",
-    "ReceiveActorBeginOverlap", "ActorBeginOverlap",
-    "ReceiveActorEndOverlap", "ActorEndOverlap",
-    "ReceiveHit", "Hit",
-    "ReceiveAnyDamage", "AnyDamage",
-    "ReceivePossessed", "Possessed",
-    "ReceiveDestroyed", "Destroyed",
-    "Construction", "UserConstructionScript",
-  ].map((n) => n.toLowerCase())
-);
+const ENGINE_EVENTS = new Map([
+  ...["BeginPlay", "Tick", "EndPlay", "ActorBeginOverlap", "ActorEndOverlap", "Hit",
+    "AnyDamage", "Possessed", "Destroyed"].flatMap((base) =>
+    [base, `Event${base}`, `Receive${base}`].map((name) => [name.toLowerCase(), `Receive${base}`] as const)),
+  ["construction", "UserConstructionScript"],
+  ["userconstructionscript", "UserConstructionScript"],
+]);
 
 // --- Lowering -------------------------------------------------------------------------------
 
@@ -218,6 +212,13 @@ function thenPin(node: BuildNode): string {
 /** Resolve a data expression to something that can be wired or defaulted. */
 type Value = { kind: "literal"; text: string } | { kind: "pin"; ref: string; pin: string };
 
+function callTarget(symbol: string): { functionName: string; className?: string } {
+  const separator = symbol.lastIndexOf(":");
+  return symbol.startsWith("/") && separator > 0
+    ? { className: symbol.slice(0, separator), functionName: symbol.slice(separator + 1) }
+    : { functionName: symbol };
+}
+
 function lowerExpression(form: Form, ctx: Lower): Value {
   if (isAtom(form)) {
     if (form.quoted) return { kind: "literal", text: form.value };
@@ -244,8 +245,9 @@ function lowerExpression(form: Form, ctx: Lower): Value {
   // A parenthesised expression is a pure call: (GetActorLocation :Target x)
   const name = head(form);
   if (!name) throw new DslError("empty expression", form.line);
-  const ref = newRef(ctx, name);
-  ctx.nodes.push({ ref, nodeType: "CallFunction", functionName: name, pure: true });
+  const target = callTarget(name);
+  const ref = newRef(ctx, target.functionName);
+  ctx.nodes.push({ ref, nodeType: "CallFunction", ...target, pure: true });
   applyArguments(form, 1, ref, ctx);
   return { kind: "pin", ref, pin: "ReturnValue" };
 }
@@ -317,9 +319,9 @@ function lowerStatement(form: Form, ctx: Lower): { ref: string; node: BuildNode 
   }
 
   if (kind === "call") {
-    const functionName = nameOf();
-    const ref = newRef(ctx, functionName);
-    const node: BuildNode = { ref, nodeType: "CallFunction", functionName };
+    const target = callTarget(nameOf());
+    const ref = newRef(ctx, target.functionName);
+    const node: BuildNode = { ref, nodeType: "CallFunction", ...target };
     ctx.nodes.push(node);
     applyArguments(form, 2, ref, ctx);
     return { ref, node };
@@ -503,10 +505,11 @@ export function compileDsl(source: string): CompiledGraph {
     }
 
     const ref = newRef(ctx, name);
+    const engineEvent = ENGINE_EVENTS.get(name.toLowerCase());
     ctx.nodes.push({
       ref,
-      nodeType: ENGINE_EVENTS.has(name.toLowerCase()) ? "Event" : "CustomEvent",
-      eventName: name,
+      nodeType: engineEvent ? "Event" : "CustomEvent",
+      eventName: engineEvent ?? name,
     });
     const body = lowerBody(form.items.slice(2), ctx);
     wireInto(`${ref}.then`, body.entry, ctx);

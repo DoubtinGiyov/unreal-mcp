@@ -409,7 +409,7 @@ const check = (label, where, quoted, measuredTokens) => {
 };
 
 // What the server tells a model, fetched the way a client gets it.
-const corpusServer = await startAndInitialize({ MCP_PROFILE: "full" }, "measure-reads-corpus");
+const corpusServer = await startAndInitialize({ UNREAL_MCP_PROFILE: "full" }, "measure-reads-corpus");
 const { tools: corpusTools } = await listTools(corpusServer);
 const corpus = `${corpusServer.instructions ?? ""}\n${corpusTools.map((t) => t.description ?? "").join("\n")}`;
 

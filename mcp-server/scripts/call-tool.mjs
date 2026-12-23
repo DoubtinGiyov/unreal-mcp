@@ -14,7 +14,7 @@ const serverPath = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 
 const child = spawn(process.execPath, [serverPath], {
   stdio: ["pipe", "pipe", "pipe"],
-  env: { ...process.env, MCP_PROFILE: "full" },
+  env: { ...process.env, UNREAL_MCP_PROFILE: "full" },
 });
 
 let buf = "";

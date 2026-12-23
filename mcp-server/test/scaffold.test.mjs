@@ -16,6 +16,8 @@ function fakeBridge(overrides = {}) {
           return { path: `${params.packagePath}.X`, name: "X" };
         case "add_variable":
           return { added: true, name: params.variableName };
+        case "set_variable_attributes":
+          return { variableName: params.variableName, set: true };
         case "add_component":
           return { name: params.name, class: params.componentClass };
         case "set_component_property":
@@ -167,4 +169,43 @@ test("a failure to create the Blueprint stops everything, because nothing else c
   });
   await assert.rejects(() => scaffoldBlueprint(bridge, SPEC), /package_already_exists/);
   assert.equal(bridge.calls.some((c) => c.cmd === "add_variable"), false);
+});
+
+test("variable attributes ride along with the one-call build", async () => {
+  // A model that manages exactly one call should be able to finish a variable, not come back to it.
+  // The flags have no creation parameter on the bridge, so the scaffold spends one extra call of its
+  // own - and only for a variable that asked for one.
+  const bridge = fakeBridge();
+  await scaffoldBlueprint(bridge, {
+    ...SPEC,
+    variables: [
+      { name: "Health", type: "float", defaultValue: "100", category: "Stats", instanceEditable: true, readOnly: true },
+      { name: "Plain", type: "int" },
+    ],
+  });
+
+  assert.equal(bridge.calls.find((c) => c.cmd === "add_variable").params.category, "Stats");
+  const attributes = bridge.calls.filter((c) => c.cmd === "set_variable_attributes");
+  assert.equal(attributes.length, 1, "only the variable carrying flags pays the second call");
+  assert.equal(attributes[0].params.variableName, "Health");
+  assert.equal(attributes[0].params.instanceEditable, true);
+  assert.equal(attributes[0].params.readOnly, true);
+  // Unset flags are absent, never false: the bridge touches only the ones it is given.
+  assert.equal(attributes[0].params.private, undefined);
+});
+
+test("a variable whose flags fail still counts as added, with the failure against the flags", async () => {
+  const bridge = fakeBridge({
+    set_variable_attributes: () => {
+      throw new Error("variable_not_found: Health");
+    },
+  });
+  const result = await scaffoldBlueprint(bridge, {
+    ...SPEC,
+    variables: [{ name: "Health", type: "float", private: true }],
+  });
+
+  assert.deepEqual(result.variablesAdded, ["Health"]);
+  assert.equal(result.failures.length, 1);
+  assert.match(result.failures[0].step, /attributes/);
 });

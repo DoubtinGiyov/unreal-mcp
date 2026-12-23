@@ -191,7 +191,34 @@ const bridge = {
   },
 };
 
-const PROFILE = (process.env.UNREAL_MCP_PROFILE ?? "full").trim().toLowerCase();
+/**
+ * The in-process default when nothing is set.
+ *
+ * `compact`: one gateway tool, ~270 standing tokens, everything reachable through it and nothing
+ * ever switched on. It is the default for the same reason `--print-config` emits it - a frontier
+ * model can absorb `full`'s ~53.8k, but "can afford it" is not "should pay it", and the measured
+ * trade (one discovery call against 53k of standing definitions, priced by measure-task-cost.mjs)
+ * does not make the large block the right place to start.
+ *
+ * Kept a named constant rather than a literal for the same reason `--print-config` reads
+ * DEFAULT_MODE: that line said "lazy" for months while the code defaulted to "full", and nothing
+ * noticed. One name, read in both places, makes them impossible to disagree.
+ */
+const DEFAULT_PROFILE = "compact";
+const PROFILE = (process.env.UNREAL_MCP_PROFILE ?? DEFAULT_PROFILE).trim().toLowerCase();
+
+/**
+ * On `compact` the only standing tool is unreal_call_tool.
+ *
+ * Neither unreal_list_tools nor unreal_enable_tools is advertised there - discovery rides on the
+ * gateway's `match`/`schema` - so reply text written for the other profiles names two tools a
+ * `compact` caller cannot reach. That is not hypothetical: an in-engine agent session was observed
+ * taking the advice, guessing tool names for several calls before it found the real route. These
+ * name the tool that exists on the running profile, so one message is correct everywhere instead of
+ * sending `compact` callers into a dead end. `search`/`lazy`/`full` are byte-for-byte unchanged.
+ */
+const GATEWAY_ONLY = PROFILE === "compact";
+const DISCOVERY_TOOL = GATEWAY_ONLY ? "unreal_call_tool" : "unreal_list_tools";
 
 /**
  * What the client is told about this server before the conversation starts.
@@ -290,9 +317,10 @@ let toolListChanges = 0;
  *
  * The measurement is the whole argument. The tool definitions this server sends before the user has
  * said a word cost, per request: minimal 3,883 tokens, core and lazy 9,989, full 25,111. A frontier
- * model has the context to absorb `full` - that is why it is the in-process default - but "can
- * afford it" is not the same as "should pay it". It is 25k tokens of standing cost on every turn,
- * most of it describing tools the session will never call.
+ * model has the context to absorb `full` - but "can afford it" is not the same as "should pay it",
+ * which is why the default is now `compact`: one tool at ~270 tokens, everything reachable through
+ * it. `full` remains 25k tokens of standing cost on every turn, most of it describing tools the
+ * session will never call - available, not paid by default.
  *
  * Epic's own MCP plugin, shipped experimental in 5.8, hit the same wall and answered it the same
  * way: its Tool Search mode returns a few meta-tools from tools/list and lets the agent pull in the
@@ -333,6 +361,22 @@ const SEARCH_PROFILE_TOOLS = new Set([
 const DEFERRAL_TOOLS = new Set(["unreal_call_tool"]);
 
 function buildInstructions(profile: string): string {
+  // `compact`: one gateway tool is all that stands, so the text is correspondingly tiny.
+  //
+  // Everything wrong with a long standing block is worst here: this profile exists for a model that
+  // can hold almost nothing before it works, and the whole point is that the tool list - and this
+  // text - are small enough to leave the window to think in. `full` spends ~1,050 tokens here; this
+  // spends a fiftieth of that. The exact pin names are NOT lost by the cut - unreal_call_tool
+  // delivers them on the first authoring call, the same once-per-session handoff `search` uses.
+  if (profile === "compact") {
+    return [
+      "Unreal Engine, driven through a live editor bridge, via ONE gateway tool.",
+      'Run a tool: unreal_call_tool({ tool, args }). Find one: unreal_call_tool({ match: "widget" }).',
+      'Arguments: unreal_call_tool({ schema: "<tool>" }). Nothing else is listed; nothing needs switching on.',
+      "Set UNREAL_MCP_INSTRUCTIONS=off to suppress this text.",
+    ].join("\n");
+  }
+
   const lines: string[] = [];
 
   lines.push(
@@ -7188,12 +7232,18 @@ register(
       return jsonResult({
         tools: found,
         ...(missing.length > 0
-          ? { unknown: missing, unknownNote: "No tool by that name. Call unreal_list_tools with `match` to find it." }
+          ? {
+              unknown: missing,
+              // On `compact` this must name the gateway, not unreal_list_tools - see DISCOVERY_TOOL.
+              unknownNote: `No tool by that name. Call ${DISCOVERY_TOOL} with \`match\` to find it.`,
+            }
           : {}),
         note:
           Object.keys(found).length > 0
             ? "Call these with unreal_call_tool({ tool, args }) - no tool-list change, so the cache survives. " +
-              "Switch them on with unreal_enable_tools only if you will use them repeatedly."
+              (GATEWAY_ONLY
+                ? "There is nothing to switch on here; everything runs through this gateway."
+                : "Switch them on with unreal_enable_tools only if you will use them repeatedly.")
             : "Nothing matched.",
       });
     }
@@ -7235,17 +7285,24 @@ register(
               }`,
             ])
         ),
-        next:
-          "Call again with a `group` to list the tools in it, or `match` to search names and summaries " +
-          '(e.g. {"match":"data table"}). Listing every tool costs about 5.5k tokens and is rarely ' +
-          "what you want - pass all:true if it genuinely is.\n\n" +
-          `costTokens is what enabling that group adds to every later request. Everything is ` +
-          `~${ALL_GROUPS_TOKENS}; \`core\` alone is ~${GROUP_COST_TOKENS.core}, most of it - "just enable core" ` +
-          `is not the cheap option it sounds like. Re-calling is harmless, so turn on what the job needs.\n\n` +
-          // A model that reaches list_tools rather than reading the instructions still has to learn
-          // that presets exist, or it will hand-pick from this catalogue and pay for the privilege.
-          `If the job has a name, a preset beats any group and needs no picking from this list: ` +
-          PRESET_NAMES.map((n) => `${n} ~${PRESET_COST_TOKENS[n]}`).join(", ") + `.`,
+        next: GATEWAY_ONLY
+          ? // On `compact` there is no group/preset switching at all - discovery is `match`, and
+            // everything runs through the one gateway. The enable/cost prose below would describe a
+            // tool the profile does not carry.
+            `Search names and summaries with \`match\` (e.g. {"match":"data table"}), then run one with ` +
+            `unreal_call_tool({ tool, args }) or read its exact arguments with ` +
+            `unreal_call_tool({ schema: "<name>" }). Nothing is off - every tool runs through this ` +
+            `gateway without changing the tool list.`
+          : "Call again with a `group` to list the tools in it, or `match` to search names and summaries " +
+            '(e.g. {"match":"data table"}). Listing every tool costs about 5.5k tokens and is rarely ' +
+            "what you want - pass all:true if it genuinely is.\n\n" +
+            `costTokens is what enabling that group adds to every later request. Everything is ` +
+            `~${ALL_GROUPS_TOKENS}; \`core\` alone is ~${GROUP_COST_TOKENS.core}, most of it - "just enable core" ` +
+            `is not the cheap option it sounds like. Re-calling is harmless, so turn on what the job needs.\n\n` +
+            // A model that reaches list_tools rather than reading the instructions still has to learn
+            // that presets exist, or it will hand-pick from this catalogue and pay for the privilege.
+            `If the job has a name, a preset beats any group and needs no picking from this list: ` +
+            PRESET_NAMES.map((n) => `${n} ~${PRESET_COST_TOKENS[n]}`).join(", ") + `.`,
       });
     }
     const rows = [...toolCatalog.entries()]
@@ -7324,18 +7381,23 @@ register(
 
       const callsLong =
         known.length > 0
-          ? ` unreal_call_tool({ tool, args }) runs one of these now without changing the ` +
-            `tool list at all. If you expect several calls, ` +
-            `unreal_enable_tools({ tools: ${JSON.stringify(known)} }) adds exactly these ` +
-            `${known.length}. Prefer that to groups: these ${known.length} sit in groups ` +
-            `holding ${groupSize} tools between them, so asking by group buys the same answer ` +
-            `plus ${groupSize - known.length} tools you did not ask for, and every one of them ` +
-            `stays in the prompt for the rest of the session.`
+          ? GATEWAY_ONLY
+            ? ` unreal_call_tool({ tool, args }) runs one of these now without changing the tool ` +
+              `list at all, and the same call reaches the next one - there is nothing to switch on.`
+            : ` unreal_call_tool({ tool, args }) runs one of these now without changing the ` +
+              `tool list at all. If you expect several calls, ` +
+              `unreal_enable_tools({ tools: ${JSON.stringify(known)} }) adds exactly these ` +
+              `${known.length}. Prefer that to groups: these ${known.length} sit in groups ` +
+              `holding ${groupSize} tools between them, so asking by group buys the same answer ` +
+              `plus ${groupSize - known.length} tools you did not ask for, and every one of them ` +
+              `stays in the prompt for the rest of the session.`
           : "";
       const callsShort =
         known.length > 0
-          ? ` unreal_call_tool({ tool, args }) to run one; ` +
-            `unreal_enable_tools({ tools: ${JSON.stringify(known)} }) for several.`
+          ? GATEWAY_ONLY
+            ? ` unreal_call_tool({ tool, args }) to run one; the same call reaches the next.`
+            : ` unreal_call_tool({ tool, args }) to run one; ` +
+              `unreal_enable_tools({ tools: ${JSON.stringify(known)} }) for several.`
           : "";
 
       const discoveryNext = discoveryGuidanceSent
@@ -7366,12 +7428,17 @@ register(
                 discoveryNext,
             }
           : {
-              next:
-                `No tool name or summary contains "${needle}", and it does not match any known symptom ` +
-                `wording either. \`match\` searches what tools are CALLED, so plain-language words rarely ` +
-                `land - call unreal_list_tools with no arguments for the group census, or start with ` +
-                `unreal_audit_project (finds problems project-wide), unreal_project_health (what does not ` +
-                `compile) or unreal_search_project (finds an asset by what it contains).`,
+              next: GATEWAY_ONLY
+                ? `No tool name or summary contains "${needle}", and it does not match any known symptom ` +
+                  `wording either. \`match\` searches what tools are CALLED, so plain-language words rarely ` +
+                  `land - try a plainer phrase in unreal_call_tool({ match: "..." }), or start with ` +
+                  `unreal_audit_project (finds problems project-wide), unreal_project_health (what does not ` +
+                  `compile) or unreal_search_project (finds an asset by what it contains).`
+                : `No tool name or summary contains "${needle}", and it does not match any known symptom ` +
+                  `wording either. \`match\` searches what tools are CALLED, so plain-language words rarely ` +
+                  `land - call unreal_list_tools with no arguments for the group census, or start with ` +
+                  `unreal_audit_project (finds problems project-wide), unreal_project_health (what does not ` +
+                  `compile) or unreal_search_project (finds an asset by what it contains).`,
             }),
       });
     }
@@ -7409,8 +7476,10 @@ register(
       ...(sharedOn === undefined ? {} : { on: sharedOn }),
       tools: compactRows,
       groupsNotYetOn: off,
-      next:
-        off.length > 0
+      next: GATEWAY_ONLY
+        ? `Run one with unreal_call_tool({ tool, args }) - no tool-list change, so the cache survives. ` +
+          `See a tool's exact arguments with unreal_call_tool({ schema: "<name>" }).`
+        : off.length > 0
           ? `Using one of these once? unreal_call_tool({ tool, args }) runs it now without changing the tool ` +
             `list. Using it repeatedly, or need to see its parameters first? unreal_enable_tools with ` +
             `${JSON.stringify(off)} for the real schemas, or unreal_list_tools({ schema: "<name>" }) for one.`
@@ -7566,24 +7635,75 @@ register(
   "unreal_call_tool",
   {
     title: "Call a tool once, without switching it on",
+    // The `compact` profile stands this ONE tool, so its description has to carry the whole surface by
+    // itself: run, find, and read arguments. It also must not send a caller to a tool compact does not
+    // have - which the longer text below does on purpose, on the profiles that do have them. That text
+    // is kept verbatim for `search`/`lazy`, where the argument for dispatching over enabling is the
+    // entire reason this tool stands at all.
     description:
-      "Runs any tool by name and returns its result, without adding it to the tool list. " +
-      "unreal_enable_tools changes that list, which re-reads the whole conversation at full price on the next " +
-      "turn - a bargain for a tool you use ten times, the most expensive way to make one call.\n\n" +
-      "**Measured, three real journeys both ways: dispatching took 11 calls and left standing context at " +
-      "1,458 tokens; enabling took 14 and left it at 17,302 tokens, paid on every later request. Same outcomes.** " +
-      "Prefer this unless you need the schema visible, or will call one tool many times.\n\n" +
-      "Arguments come from unreal_list_tools({ schema: \"unreal_save_asset\" }) and are checked against the " +
-      "identical schema the tool itself uses, so nothing is looser here.",
-    inputSchema: {
-      tool: z.string().describe('Exact tool name, e.g. "unreal_save_asset".'),
-      args: z
-        .record(z.unknown())
-        .optional()
-        .describe("The tool's own arguments. Omit for a tool that takes none."),
-    },
+      PROFILE === "compact"
+        ? "Run any Unreal tool through this one, find one, or read a tool's exact arguments. " +
+          "It is the only tool listed, and nothing needs switching on."
+        : "Runs any tool by name and returns its result, without adding it to the tool list. " +
+          "unreal_enable_tools changes that list, which re-reads the whole conversation at full price on the next " +
+          "turn - a bargain for a tool you use ten times, the most expensive way to make one call.\n\n" +
+          "**Measured, three real journeys both ways: dispatching took 11 calls and left standing context at " +
+          "1,458 tokens; enabling took 14 and left it at 17,302 tokens, paid on every later request. Same outcomes.** " +
+          "Prefer this unless you need the schema visible, or will call one tool many times.\n\n" +
+          "Arguments come from unreal_list_tools({ schema: \"unreal_save_asset\" }) and are checked against the " +
+          "identical schema the tool itself uses, so nothing is looser here.",
+    // `match` and `schema` exist only on `compact`, where this is the single standing tool and the
+    // discovery they delegate to would otherwise be unreachable. `search` and `lazy` keep
+    // unreal_list_tools for that, so their call_tool schema is left exactly as it was.
+    inputSchema:
+      PROFILE === "compact"
+        ? {
+            tool: z.string().optional().describe("Exact tool name. Omit to use match or schema."),
+            args: z.record(z.unknown()).optional().describe("The tool's arguments."),
+            match: z.string().optional().describe("Find tools by name, group or description."),
+            schema: z
+              .union([z.string(), z.array(z.string())])
+              .optional()
+              .describe("Exact arguments for these tools."),
+          }
+        : {
+            tool: z.string().describe('Exact tool name, e.g. "unreal_save_asset".'),
+            args: z
+              .record(z.unknown())
+              .optional()
+              .describe("The tool's own arguments. Omit for a tool that takes none."),
+          },
   },
-  async ({ tool, args }, extra) => {
+  async (
+    {
+      tool,
+      args,
+      match,
+      schema: requestedSchema,
+    }: { tool?: string; args?: Record<string, unknown>; match?: string; schema?: string | string[] },
+    extra: unknown
+  ) => {
+    // Discovery, on the profiles where this is the only tool standing. Delegated to
+    // unreal_list_tools' own handler so there is one catalogue implementation, not two that drift.
+    if (match !== undefined || requestedSchema !== undefined) {
+      const lister = toolImpls.get("unreal_list_tools");
+      if (!lister) {
+        return errorResult(
+          new Error("bad_param: this profile has no tool catalogue to search. Give `tool` to run one.")
+        );
+      }
+      return (await (lister.handler as unknown as (a: unknown, b: unknown) => Promise<unknown>)(
+        { match, schema: requestedSchema },
+        extra
+      )) as never;
+    }
+
+    if (tool === undefined) {
+      return errorResult(
+        new Error("bad_param: give `tool` to run something, or `match`/`schema` to find or describe one.")
+      );
+    }
+
     // Dispatching to itself would recurse until the stack gives out, and there is no reading of
     // that call which means anything useful.
     if (tool === "unreal_call_tool") {
@@ -7603,7 +7723,11 @@ register(
       return errorResult(
         new Error(
           `unknown_tool: no tool named "${tool}"${near.length > 0 ? `. Did you mean: ${near.join(", ")}?` : ""}` +
-            (near.length > 0 ? "" : ". Call unreal_list_tools to see the exact names.") +
+            (near.length > 0
+              ? ""
+              : PROFILE === "compact"
+                ? '. Find the exact name with unreal_call_tool({ match: "..." }).'
+                : ". Call unreal_list_tools to see the exact names.") +
             (PROFILE === "core" || PROFILE === "minimal"
               ? ` This is the "${PROFILE}" profile, which does not carry every tool - the fuller profiles do.`
               : "")
@@ -7619,6 +7743,11 @@ register(
     // would guess pin names - which costs a failed call each time, the exact expense this tool
     // exists to avoid.
     //
+    // On `compact` it is the ONLY delivery route: that profile keeps GROUND_TRUTH out of its standing
+    // text and has no unreal_enable_tools to hand it over, so if this did not fire the pin names -
+    // the most common failed call in this server - would be taught nowhere and the profile would
+    // merely look cheap.
+    //
     // Attached on failure too, deliberately: a caller who just got the arguments wrong is precisely
     // the one who needs the real names, and that is the moment they are worth the most.
     //
@@ -7626,7 +7755,11 @@ register(
     // content[0] as the tool's own JSON and quietly changing that shape would break them for a
     // reason they could not see.
     const withGroundTruth = <T>(result: T): T => {
-      if (PROFILE !== "search" || groundTruthDelivered || !AUTHORING_TOOLS.includes(tool)) {
+      if (
+        (PROFILE !== "search" && PROFILE !== "compact") ||
+        groundTruthDelivered ||
+        !AUTHORING_TOOLS.includes(tool)
+      ) {
         return result;
       }
       const shaped = result as { content?: Array<{ type: string; text: string }> };
@@ -9362,10 +9495,20 @@ register(
             name: z.string(),
             type: z.string().describe('Compact type: "float", "int", "bool", "text", "object:Texture2D", "struct:S_Item", "enum:E_State".'),
             defaultValue: z.string().optional(),
+            // The flags an editor ticks by hand, so a one-call build produces a variable that is
+            // finished rather than one the caller must come back to. See src/scaffold.ts for why.
+            category: z.string().optional(),
+            replicated: z.boolean().optional(),
+            repNotify: z.boolean().optional(),
+            private: z.boolean().optional(),
+            instanceEditable: z.boolean().optional(),
+            readOnly: z.boolean().optional(),
+            exposeOnSpawn: z.boolean().optional(),
+            exposeToCinematics: z.boolean().optional(),
           })
         )
         .optional()
-        .describe("Member variables. Added before any graph logic that might reference them."),
+        .describe("Member variables, with the access flags an editor would tick by hand. Added before any graph logic that might reference them."),
       components: z
         .array(
           z.object({
@@ -9477,6 +9620,17 @@ async function main() {
     }
   }
 
+  // "compact": one gateway tool stands - unreal_call_tool - and it runs, finds and describes every
+  // other tool without advertising any of them. tools/list is a single definition instead of ~53k,
+  // and nothing is ever switched on, so the list never changes and the prompt cache is never
+  // invalidated by a call. Everything else is registered and disabled, which is what lets the
+  // gateway dispatch to it.
+  if (PROFILE === "compact") {
+    for (const [name, handle] of toolHandles) {
+      if (name !== "unreal_call_tool") handle.disable();
+    }
+  }
+
   // `full` switches everything on, so dispatching through unreal_call_tool would add a hop and its
   // own schema to the one profile that already pays for every tool directly. Off.
   if (PROFILE === "full") {
@@ -9507,15 +9661,17 @@ async function main() {
       command: process.execPath,
       args: [entry],
       env: {
-        // "search", not "lazy". Every client this prints for - Claude Desktop, Claude Code, Cursor -
-        // drives a frontier model, and "lazy" was chosen for the opposite case: it still stands 28
-        // tools up front at 12,629 tokens a turn. "search" stands four, and a capable model buys the
-        // rest back in one call with the real schemas intact. Local-model users set the profile
-        // explicitly; they are the ones the smaller profiles were measured for.
-        UNREAL_MCP_PROFILE: process.env.UNREAL_MCP_PROFILE ?? "search",
-        // DEFAULT_MODE, not a literal. The profile line above had exactly this bug - it said "lazy"
-        // while the in-process default was "full", so the documented install path and the code
-        // disagreed for months and nothing noticed. Reading the constant makes that impossible.
+        // The profile the server is actually running under, which is `compact` unless the operator
+        // set one. Reading PROFILE rather than a literal is the whole point: this line said "lazy"
+        // for months while the in-process default was "full", and the documented install path
+        // disagreed with the code and nothing noticed. One name, read in both places, cannot drift.
+        //
+        // `compact` stands one gateway tool at ~270 tokens and reaches everything through it, for a
+        // model that can afford the indirection - which is every model a frontier client drives.
+        // Local-model users who want a fixed list set UNREAL_MCP_PROFILE=minimal themselves; that was
+        // measured for them, not assumed.
+        UNREAL_MCP_PROFILE: PROFILE,
+        // DEFAULT_MODE, not a literal, for exactly the same reason.
         UNREAL_MCP_MODE: process.env.UNREAL_MCP_MODE ?? DEFAULT_MODE,
       },
     };
@@ -9587,9 +9743,10 @@ async function main() {
       command: process.execPath,
       args: [fileURLToPath(import.meta.url)],
       env: {
-        // Same default --print-config emits. They disagreed - "lazy" here, "search" there - so
-        // which profile you ended up on depended on which of two commands you happened to run.
-        UNREAL_MCP_PROFILE: process.env.UNREAL_MCP_PROFILE ?? "search",
+        // Same profile --print-config emits: the one the server is actually running under. These two
+        // disagreed once - "lazy" here, "search" there - so which profile you ended up on depended on
+        // which of two commands you happened to run. Both read PROFILE now.
+        UNREAL_MCP_PROFILE: PROFILE,
         UNREAL_MCP_MODE: process.env.UNREAL_MCP_MODE ?? "standard",
       },
     };
@@ -9645,7 +9802,7 @@ async function main() {
   if (MODE_WARNING) {
     console.error(`unreal-mcp-server: ${MODE_WARNING}`);
   }
-  const KNOWN_PROFILES = ["minimal", "core", "lazy", "search", "full"];
+  const KNOWN_PROFILES = [DEFAULT_PROFILE, "minimal", "core", "lazy", "search", "full"];
   if (!KNOWN_PROFILES.includes(PROFILE)) {
     console.error(
       `unreal-mcp-server: unknown UNREAL_MCP_PROFILE "${PROFILE}", treated as "full". ` +
