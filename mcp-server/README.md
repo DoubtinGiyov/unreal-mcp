@@ -7494,6 +7494,7 @@ anybody noticed.
 - [What a real agent actually spends: `trial:agent-tasks`](#what-a-real-agent-actually-spends-trialagent-tasks)
 - [A compact session's cost is discovery, and discovery had the fork's shape all along](#a-compact-sessions-cost-is-discovery-and-discovery-had-the-forks-shape-all-along)
 - [The suite grew five tasks, all on the fork's own surface, and it fails three every run](#the-suite-grew-five-tasks-all-on-the-forks-own-surface-and-it-fails-three-every-run)
+- [Five clean runs of the seven both can finish, and ours is ahead on every one](#five-clean-runs-of-the-seven-both-can-finish-and-ours-is-ahead-on-every-one)
 - [Fixing the same four lines twice is how they got wrong in the first place](#fixing-the-same-four-lines-twice-is-how-they-got-wrong-in-the-first-place)
 - [What the replication trial was always meant to print](#what-the-replication-trial-was-always-meant-to-print)
 - [Running all of them, which nobody had done at once](#running-all-of-them-which-nobody-had-done-at-once)
@@ -8533,6 +8534,37 @@ with "No tool name matched" — a dead end that cost a call and taught nothing. 
 a phrase by the tools that carry its words, and orders any hit list by the same relevance, so
 `match "comment"` leads with `unreal_organize_graph` (the tool that *adds* a box) instead of reaching
 it third behind two layout tools. Six runs of `comment` alone: **6/6**, against ~2/6 before.
+
+### Five clean runs of the seven both can finish, and ours is ahead on every one
+
+The 3×10 table above is dominated by the fork's three failures, so the seven shared tasks were re-run
+five more times, alone (`--tasks create,extend,rename,comment,pin,search,rmnode`), against the same
+live editor and model. Both sides went **7/7 in every run**:
+
+| run | ours: calls / wire | fork: calls / wire |
+|---|---:|---:|
+| 1 | 71 / 116,240 | 88 / 161,556 |
+| 2 | 62 / 103,213 | 89 / 167,956 |
+| 3 | 75 / 161,581 | 104 / 205,394 |
+| 4 | 66 / 118,063 | 102 / 181,010 |
+| 5 | 56 / 86,255 | 83 / 155,075 |
+| **avg** | **66.0 / 117,070** | 93.2 / 174,198 |
+
+Per task (mean over the five runs), ours cheaper on every one:
+
+| task | ours calls | ours wire | fork calls | fork wire |
+|---|---:|---:|---:|---:|
+| create | 8.2 | 11,497 | 8.2 | 13,128 |
+| extend | 7.8 | 9,842 | 10.2 | 13,625 |
+| rename | 5.4 | 5,555 | 10.4 | 14,055 |
+| comment | 14.0 | 32,408 | 20.2 | 51,385 |
+| pin | 11.2 | 23,230 | 16.6 | 37,522 |
+| search | 8.6 | 14,936 | 10.2 | 16,148 |
+| rmnode | 10.8 | 19,602 | 17.4 | 28,336 |
+
+The gap is widest exactly where discovery dominates — `rename` at 2.5×, `comment` and `pin` — which is
+the case the multi-word `match` fix above was aimed at. On `create`, the task that first exposed the
+too-broad `match`, the two tie on calls and ours is ~12% cheaper on `wire`.
 
 ### Fixing the same four lines twice is how they got wrong in the first place
 

@@ -29,6 +29,7 @@
 //   node scripts/trial-agent-tasks.mjs                      # all scenarios, compact, our server
 //   node scripts/trial-agent-tasks.mjs --profile full
 //   node scripts/trial-agent-tasks.mjs --task comment --steps 12
+//   node scripts/trial-agent-tasks.mjs --tasks create,extend,rmnode
 //   node scripts/trial-agent-tasks.mjs --compare <other-server-dist-index.js>
 //
 // Requires: an Unreal Editor open with the plugin (UNREAL_MCP_BRIDGE_PORT, default 8765), and a
@@ -55,6 +56,7 @@ const SERVER = flag("--server", OUR_SERVER);
 const COMPARE = flag("--compare", null);
 const PROFILE = flag("--profile", "compact");
 const ONLY = flag("--task", null);
+const ONLY_SET = flag("--tasks", null);
 const MAX_STEPS = Number(flag("--steps", "14"));
 const TRACE = args.includes("--trace");
 const BRIDGE_PORT = Number(process.env.UNREAL_MCP_BRIDGE_PORT ?? flag("--bridge-port", "8765"));
@@ -581,9 +583,17 @@ async function runOne(model, target, scenarioName, scenario, index) {
 // --- run ------------------------------------------------------------------------------------------
 
 const model = resolveModel();
-const chosen = ONLY ? (SCENARIOS[ONLY] ? [ONLY] : []) : Object.keys(SCENARIOS);
+const chosen = ONLY
+  ? SCENARIOS[ONLY]
+    ? [ONLY]
+    : []
+  : ONLY_SET
+    ? ONLY_SET.split(",")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0 && SCENARIOS[s])
+    : Object.keys(SCENARIOS);
 if (chosen.length === 0) {
-  console.error(`unknown --task "${ONLY}". Available: ${Object.keys(SCENARIOS).join(", ")}`);
+  console.error(`unknown --task "${ONLY ?? ONLY_SET}". Available: ${Object.keys(SCENARIOS).join(", ")}`);
   process.exit(2);
 }
 
