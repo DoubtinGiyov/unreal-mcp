@@ -1181,7 +1181,8 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleRenameLocalVariable(const TSha
 	// keeps the old name, and the Blueprint then fails to compile even though the declaration moved.
 	// The engine also refuses the whole rename when the compiled UFunction still carries a property
 	// under the target name. Both are handled here: the declaration is written directly if the
-	// engine declined, then every node in every graph - subgraphs included - is rebound by name.
+	// engine declined, then the nodes that belong to this function - its own graph and every
+	// collapsed subgraph nested inside it - are rebound by name.
 	if (!FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*NewName)))
 	{
 		UK2Node_FunctionEntry* EntryNode = nullptr;
@@ -1195,12 +1196,26 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleRenameLocalVariable(const TSha
 	}
 
 	{
-		TArray<UEdGraph*> AllGraphs;
-		Blueprint->GetAllGraphs(AllGraphs);
-		for (UEdGraph* CurrentGraph : AllGraphs)
+		// Rebind ONLY inside this function's graph tree. Iterating every graph in the Blueprint (as
+		// this used to) also matched a same-named local, parameter or self-member reference in an
+		// unrelated function and renamed it there, silently breaking a Blueprint that had nothing to
+		// do with this call. Two functions are free to use the same local name; the rename of one
+		// must not touch the other.
+		TArray<UEdGraph*> GraphsToRebind;
+		GraphsToRebind.Add(Graph);
+		for (int GraphIndex = 0; GraphIndex < GraphsToRebind.Num(); ++GraphIndex)
 		{
-			if (!CurrentGraph) { continue; }
+			for (UEdGraph* SubGraph : GraphsToRebind[GraphIndex]->SubGraphs)
+			{
+				if (SubGraph)
+				{
+					GraphsToRebind.Add(SubGraph);
+				}
+			}
+		}
 
+		for (UEdGraph* CurrentGraph : GraphsToRebind)
+		{
 			for (UEdGraphNode* GraphNode : CurrentGraph->Nodes)
 			{
 				if (UK2Node* K2Node = Cast<UK2Node>(GraphNode))
