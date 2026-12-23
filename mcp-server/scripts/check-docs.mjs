@@ -33,6 +33,7 @@ const designNotes = readFileSync(join(repoRoot, "docs", "DESIGN_NOTES.md"), "utf
 const forkComparison = readFileSync(join(repoRoot, "docs", "FORK_COMPARISON.md"), "utf8");
 const complaints = readFileSync(join(repoRoot, "docs", "COMPLAINTS_SOLVED.md"), "utf8");
 const workflow = readFileSync(join(repoRoot, "docs", "AGENT_WORKFLOW.md"), "utf8");
+const rootReadme = readFileSync(join(repoRoot, "README.md"), "utf8");
 
 const NEWLINE = String.fromCharCode(10);
 const problems = [];
@@ -66,6 +67,7 @@ if (undocumented.length > 0) {
 // Only OUR namespace is checked. Epic's tools (list_toolsets, describe_toolset, call_tool) and
 // their skills are named in the teardown deliberately and are not ours to register.
 const docFiles = [
+  ["README.md", rootReadme],
   ["mcp-server/README.md", serverReadme],
   ["docs/DESIGN_NOTES.md", designNotes],
   ["docs/FORK_COMPARISON.md", forkComparison],
@@ -132,6 +134,7 @@ const mentionedIn = (text, label) => {
 // one, read on every single request, was not. A renamed tool would have told every model to call
 // something that does not exist, in the one place nobody can skip.
 mentionedIn(serverSrc, "mcp-server/src/index.ts (instructions, hints and fallbacks)");
+mentionedIn(rootReadme, "README.md");
 mentionedIn(serverReadme, "mcp-server/README.md");
 mentionedIn(designNotes, "docs/DESIGN_NOTES.md");
 mentionedIn(forkComparison, "docs/FORK_COMPARISON.md");
@@ -210,6 +213,25 @@ if (missingNotes.length > 0) {
     `${missingNotes.length} required docs/DESIGN_NOTES.md section(s) are gone. If this was deliberate, ` +
       `remove them from REQUIRED_DESIGN_NOTE_SECTIONS; if it was not, restore them from git:\n` +
       missingNotes.map((h) => `    - ${h}`).join("\n")
+  );
+}
+
+// The root README is the project's front door: the pitch, the quickstart and the map of the docs.
+// Its numbers have rotted before (the tool count drifted from 101 to 156 while nothing looked), so its
+// skeleton is pinned here the same way the other two files' are.
+const REQUIRED_ROOT_README_SECTIONS = [
+  "## Quickstart",
+  "## Documentation",
+  "## Status",
+  "## Contributing",
+  "## License",
+];
+const missingRoot = REQUIRED_ROOT_README_SECTIONS.filter((heading) => !rootReadme.includes(heading));
+if (missingRoot.length > 0) {
+  problems.push(
+    `${missingRoot.length} required README.md section(s) are gone. If this was deliberate, remove them ` +
+      `from REQUIRED_ROOT_README_SECTIONS in this script; if it was not, restore them from git:\n` +
+      missingRoot.map((h) => `    - ${h}`).join("\n")
   );
 }
 
@@ -293,7 +315,7 @@ for (const row of rows) {
 if (problems.length === 0) {
   console.log(
     `docs ok: ${registered.length} tools documented, ${rows.length} complaint rows, ` +
-      `${REQUIRED_README_SECTIONS.length + REQUIRED_DESIGN_NOTE_SECTIONS.length} required sections present`
+      `${REQUIRED_README_SECTIONS.length + REQUIRED_DESIGN_NOTE_SECTIONS.length + REQUIRED_ROOT_README_SECTIONS.length} required sections present`
   );
   process.exit(0);
 }
