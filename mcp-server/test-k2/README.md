@@ -37,7 +37,7 @@ Both run against `dist/`, so `npm run emit` first (or run `npm test`, which emit
 - **B — his branding, paths or defaults**: his server entry is named `k2_workbench` (ours is
   `unreal`), his plugin folder is `Plugins/K2Workbench/` (ours `Plugins/UnrealMCPBridge/`), and a few
   of his no-editor skip guards only match his error text. His server defaults to his `compact`
-  profile; ours defaults to `full` in-process and emits `search` from `--print-config`.
+  profile; ours defaults to `compact` too and emits `search` from `--print-config`.
 - **C — real divergence in shared code**: a module both servers ship, where our behaviour differs.
   These are the only ones worth acting on, and are listed below.
 

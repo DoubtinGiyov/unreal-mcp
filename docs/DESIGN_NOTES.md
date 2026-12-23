@@ -6994,8 +6994,7 @@ anybody noticed.
 - [What a whole task costs, and where dispatch stops paying](#what-a-whole-task-costs-and-where-dispatch-stops-paying)
 - [What a real agent actually spends: `trial:agent-tasks`](#what-a-real-agent-actually-spends-trialagent-tasks)
 - [A compact session's cost is discovery, and discovery had the fork's shape all along](#a-compact-sessions-cost-is-discovery-and-discovery-had-the-forks-shape-all-along)
-- [The suite grew five tasks, all on the fork's own surface, and it fails three every run](#the-suite-grew-five-tasks-all-on-the-forks-own-surface-and-it-fails-three-every-run)
-- [Five clean runs of the seven both can finish, and ours is ahead on every one](#five-clean-runs-of-the-seven-both-can-finish-and-ours-is-ahead-on-every-one)
+- [The ten-task suite, and the votes it casts](#the-ten-task-suite-and-the-votes-it-casts)
 - [Fixing the same four lines twice is how they got wrong in the first place](#fixing-the-same-four-lines-twice-is-how-they-got-wrong-in-the-first-place)
 - [What the replication trial was always meant to print](#what-the-replication-trial-was-always-meant-to-print)
 - [Running all of them, which nobody had done at once](#running-all-of-them-which-nobody-had-done-at-once)
@@ -7985,87 +7984,13 @@ because `match` searches a tool's first description line and that tool's began "
 actions...". The model found it anyway, but every session pays for the miss; that line now leads with
 "Comment boxes and node comments...", so `match "comment"` returns it.
 
-### The suite grew five tasks, all on the fork's own surface, and it fails three every run
+### The ten-task suite, and the votes it casts
 
-Five scenarios were added because the originals only *changed existing structure* — none asked for a
-tool the fork might lack, so a comparison on them alone could not see a gap:
-
-| task | what it does |
-|---|---|
-| `search` | find a Blueprint the request never gives the path for, then add a variable to it |
-| `varflags` | tick Instance Editable and Blueprint Read Only on an existing variable |
-| `localvar` | declare a local variable *inside* an existing function, not on the Blueprint |
-| `fnmeta` | give an existing function a palette category, leaving its signature intact |
-| `rmnode` | delete one node from a chain and leave the event standing |
-
-An earlier version of this suite included `funcflags` — mark a function Pure — and reported that the
-fork could not do two of the tasks. That was half wrong, and worth correcting because it is easy to
-make: "our model did not find it" is not "the fork cannot". Reading the fork's own surface, its
-`k2_apply_blueprint_patch` covers a `variable-meta` (every field of its `variableDetails`, including
-`instanceEditable` and `blueprintReadOnly`), a `function-meta` (`category`, `access`, `description`)
-and `locals` — so `varflags`, `localvar` and `fnmeta` are all on its surface — and `rmnode` is one of
-its named operations. It genuinely cannot do `funcflags`: its `function-meta` has no `pure`, and it
-has no `set_function_flags` at all (an in-engine probe of the real dispatch path had already shown
-this). So `funcflags` is gone, and every task below is one the fork nominally covers.
-
-Three paired runs — ours vs the fork, one live editor, one model, all ten tasks at ≤16 steps:
-
-| run | ours: calls / wire | ours pass | fork: calls / wire | fork pass |
-|---|---:|---:|---:|---:|
-| 1 | 100 / 174,403 | **10/10** | 204 / 399,376 | 7/10 |
-| 2 | 91 / 180,673 | **10/10** | 203 / 420,917 | 7/10 |
-| 3 | 99 / 166,339 | **10/10** | 203 / 421,625 | 7/10 |
-| **avg** | **96.7 / 173,805** | **30/30** | 203.3 / 413,973 | 21/30 |
-
-Ours is 30/30; the fork fails the same three every run. And the failure is not where a first reading
-would put it: on the **seven** tasks both complete, the two are level on `wire` (~166–181k ours
-against ~165–172k fork) and close on calls. The whole gap is the three it fails — `varflags`,
-`localvar`, `fnmeta` — where it burns 60–100k `wire` a piece, calling `k2_apply_blueprint_patch` (or
-hunting for it) for forty-odd steps and never setting the field. Those are exactly the operations
-this fork exists to build: `unreal_set_variable_attributes`, `unreal_add_local_variable` and
-`unreal_set_function_category` are each a named tool that resolves in one or two calls, where the
-fork's single `patch` operation hides the same capability behind a schema a model does not reach for.
-The lesson is the opposite of "the fork cannot do the work" — it can, and its model still cannot find
-the door.
-
-`comment` — the one task the fork used to win 3/3 against our 0/3 — is now fixed, and ours passes it
-every run above. The cause was not the comment surface but discovery: a model reaches for multi-word
-`match` phrases ("read blueprint graph", "review layout") and the substring filter answered every one
-with "No tool name matched" — a dead end that cost a call and taught nothing. `match` now answers such
-a phrase by the tools that carry its words, and orders any hit list by the same relevance, so
-`match "comment"` leads with `unreal_organize_graph` (the tool that *adds* a box) instead of reaching
-it third behind two layout tools. Six runs of `comment` alone: **6/6**, against ~2/6 before.
-
-### Five clean runs of the seven both can finish, and ours is ahead on every one
-
-The 3×10 table above is dominated by the fork's three failures, so the seven shared tasks were re-run
-five more times, alone (`--tasks create,extend,rename,comment,pin,search,rmnode`), against the same
-live editor and model. Both sides went **7/7 in every run**:
-
-| run | ours: calls / wire | fork: calls / wire |
-|---|---:|---:|
-| 1 | 71 / 116,240 | 88 / 161,556 |
-| 2 | 62 / 103,213 | 89 / 167,956 |
-| 3 | 75 / 161,581 | 104 / 205,394 |
-| 4 | 66 / 118,063 | 102 / 181,010 |
-| 5 | 56 / 86,255 | 83 / 155,075 |
-| **avg** | **66.0 / 117,070** | 93.2 / 174,198 |
-
-Per task (mean over the five runs), ours cheaper on every one:
-
-| task | ours calls | ours wire | fork calls | fork wire |
-|---|---:|---:|---:|---:|
-| create | 8.2 | 11,497 | 8.2 | 13,128 |
-| extend | 7.8 | 9,842 | 10.2 | 13,625 |
-| rename | 5.4 | 5,555 | 10.4 | 14,055 |
-| comment | 14.0 | 32,408 | 20.2 | 51,385 |
-| pin | 11.2 | 23,230 | 16.6 | 37,522 |
-| search | 8.6 | 14,936 | 10.2 | 16,148 |
-| rmnode | 10.8 | 19,602 | 17.4 | 28,336 |
-
-The gap is widest exactly where discovery dominates — `rename` at 2.5×, `comment` and `pin` — which is
-the case the multi-word `match` fix above was aimed at. On `create`, the task that first exposed the
-too-broad `match`, the two tie on calls and ours is ~12% cheaper on `wire`.
+The suite above, the scenarios it runs, and every head-to-head number — the three tasks the fork
+fails, and the five clean runs on the seven it can finish — are kept in
+[FORK_COMPARISON.md](FORK_COMPARISON.md), with the harness that produces them. Those are *current
+results* rather than the frozen record this file is: they move when either server changes, so they
+live in their own file and the [README](../mcp-server/README.md) links them directly.
 
 ### Fixing the same four lines twice is how they got wrong in the first place
 
