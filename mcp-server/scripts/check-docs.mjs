@@ -29,6 +29,7 @@ const repoRoot = join(here, "..", "..");
 
 const serverSrc = readFileSync(join(here, "..", "src", "index.ts"), "utf8");
 const serverReadme = readFileSync(join(here, "..", "README.md"), "utf8");
+const designNotes = readFileSync(join(repoRoot, "docs", "DESIGN_NOTES.md"), "utf8");
 const complaints = readFileSync(join(repoRoot, "docs", "COMPLAINTS_SOLVED.md"), "utf8");
 const workflow = readFileSync(join(repoRoot, "docs", "AGENT_WORKFLOW.md"), "utf8");
 
@@ -36,12 +37,15 @@ const NEWLINE = String.fromCharCode(10);
 const problems = [];
 
 // --- 1. every tool is documented -------------------------------------------------------------
+// The tool reference lives in README.md; the reasoning (and the tool-by-tool notes) live beside it in
+// docs/DESIGN_NOTES.md. A tool documented in either file is documented, so both are searched.
 const registered = [...serverSrc.matchAll(/register\(\s*"(unreal_[a-z0-9_]+)"/g)].map((m) => m[1]);
-const undocumented = registered.filter((name) => !serverReadme.includes(name));
+const docsCombined = `${serverReadme}\n${designNotes}`;
+const undocumented = registered.filter((name) => !docsCombined.includes(name));
 if (undocumented.length > 0) {
   problems.push(
-    `${undocumented.length} tool(s) are registered but appear nowhere in mcp-server/README.md, so nobody can ` +
-      `find them:\n` +
+    `${undocumented.length} tool(s) are registered but appear nowhere in mcp-server/README.md or ` +
+      `docs/DESIGN_NOTES.md, so nobody can find them:\n` +
       undocumented.map((n) => `    - ${n}`).join("\n")
   );
 }
@@ -61,6 +65,7 @@ if (undocumented.length > 0) {
 // their skills are named in the teardown deliberately and are not ours to register.
 const docFiles = [
   ["mcp-server/README.md", serverReadme],
+  ["docs/DESIGN_NOTES.md", designNotes],
   ["docs/COMPLAINTS_SOLVED.md", complaints],
   ["docs/AGENT_WORKFLOW.md", workflow],
 ];
@@ -125,6 +130,7 @@ const mentionedIn = (text, label) => {
 // something that does not exist, in the one place nobody can skip.
 mentionedIn(serverSrc, "mcp-server/src/index.ts (instructions, hints and fallbacks)");
 mentionedIn(serverReadme, "mcp-server/README.md");
+mentionedIn(designNotes, "docs/DESIGN_NOTES.md");
 mentionedIn(complaints, "docs/COMPLAINTS_SOLVED.md");
 mentionedIn(workflow, "docs/AGENT_WORKFLOW.md");
 
@@ -164,11 +170,28 @@ mentionedIn(workflow, "docs/AGENT_WORKFLOW.md");
 // --- 3. required sections still exist ----------------------------------------------------------
 // Listed explicitly because deletion is the failure that actually happened, and a missing section
 // leaves no trace for any other check to notice.
+//
+// The document is two files now: README.md is the manual (install, configure, point a client, and the
+// tool reference), and docs/DESIGN_NOTES.md is the journal that used to be the tail of the README.
+// These lists came with the split, and each heading is checked in the file it actually lives in.
 const REQUIRED_README_SECTIONS = [
   "## Tools exposed",
   "### Graph authoring and organization",
   "### Scene, actors, components, project settings, and runtime",
   "### Structs and enums",
+  "## Recommended agent workflow",
+  "## Design notes",
+];
+const missingSections = REQUIRED_README_SECTIONS.filter((heading) => !serverReadme.includes(heading));
+if (missingSections.length > 0) {
+  problems.push(
+    `${missingSections.length} required README section(s) are gone. If this was deliberate, remove them from ` +
+      `REQUIRED_README_SECTIONS in this script; if it was not, restore them from git:\n` +
+      missingSections.map((h) => `    - ${h}`).join("\n")
+  );
+}
+
+const REQUIRED_DESIGN_NOTE_SECTIONS = [
   "### UMG",
   "### Tested with a local 7B",
   "### Handbooks, for any model driving an engine it cannot recall exactly",
@@ -189,14 +212,13 @@ const REQUIRED_README_SECTIONS = [
   "### Crash sweep",
   "### Tool parity is enforced, not assumed",
   "### Documentation is guarded too",
-  "## Recommended agent workflow",
 ];
-const missingSections = REQUIRED_README_SECTIONS.filter((heading) => !serverReadme.includes(heading));
-if (missingSections.length > 0) {
+const missingNotes = REQUIRED_DESIGN_NOTE_SECTIONS.filter((heading) => !designNotes.includes(heading));
+if (missingNotes.length > 0) {
   problems.push(
-    `${missingSections.length} required README section(s) are gone. If this was deliberate, remove them from ` +
-      `REQUIRED_README_SECTIONS in this script; if it was not, restore them from git:\n` +
-      missingSections.map((h) => `    - ${h}`).join("\n")
+    `${missingNotes.length} required docs/DESIGN_NOTES.md section(s) are gone. If this was deliberate, ` +
+      `remove them from REQUIRED_DESIGN_NOTE_SECTIONS; if it was not, restore them from git:\n` +
+      missingNotes.map((h) => `    - ${h}`).join("\n")
   );
 }
 
@@ -280,7 +302,7 @@ for (const row of rows) {
 if (problems.length === 0) {
   console.log(
     `docs ok: ${registered.length} tools documented, ${rows.length} complaint rows, ` +
-      `${REQUIRED_README_SECTIONS.length} required sections present`
+      `${REQUIRED_README_SECTIONS.length + REQUIRED_DESIGN_NOTE_SECTIONS.length} required sections present`
   );
   process.exit(0);
 }

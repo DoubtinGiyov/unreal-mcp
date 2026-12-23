@@ -1,10 +1,13 @@
 #!/usr/bin/env node
-// The README's index of design notes, generated from its own headings.
+// The design-notes journal's index of its own sections, generated from its headings.
 //
 // A hand-maintained index in this repo has rotted four separate times, and the README's own Contents
 // block was the fifth: it described the document as "140-odd sections" when there were 293, and not
 // one of the ~100 post-mortems appended over the last few sessions appeared in it. Nobody noticed,
 // because nothing could.
+//
+// The journal later moved out of the README into docs/DESIGN_NOTES.md; this guard moved with it, so
+// the file still indexes itself and the README no longer carries the weight.
 //
 // So this generates the list from the headings and fails when the file disagrees with it. Adding a
 // section is now enough; remembering to index it is not a thing anyone has to do.
@@ -20,7 +23,8 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const README = join(here, "..", "README.md");
+// The design-note journal lives in its own file now; the README is a manual and does not index it.
+const README = join(here, "..", "..", "docs", "DESIGN_NOTES.md");
 
 const BEGIN = "<!-- INDEX:BEGIN -->";
 const END = "<!-- INDEX:END -->";
@@ -47,7 +51,7 @@ const text = raw.replace(/\r\n/g, "\n");
 const beginAt = text.indexOf(BEGIN);
 const endAt = text.indexOf(END);
 if (beginAt < 0 || endAt < 0 || endAt < beginAt) {
-  console.error(`README index markers are missing or out of order (${BEGIN} ... ${END}).`);
+  console.error(`DESIGN_NOTES.md index markers are missing or out of order (${BEGIN} ... ${END}).`);
   process.exit(1);
 }
 
@@ -77,7 +81,7 @@ const current = text.slice(beginAt, endAt + END.length);
 if (process.argv.includes("--write")) {
   const next = text.slice(0, beginAt) + generated + text.slice(endAt + END.length);
   writeFileSync(README, eol === "\r\n" ? next.replace(/\n/g, "\r\n") : next, "utf8");
-  console.log(`README index written: ${headings.length} design notes.`);
+  console.log(`DESIGN_NOTES.md index written: ${headings.length} design notes.`);
   if (duplicates.length > 0) {
     console.log(`  note: ${duplicates.length} heading(s) repeat, so their links collide: ${duplicates.join(", ")}`);
   }
@@ -87,7 +91,7 @@ if (process.argv.includes("--write")) {
 const problems = [];
 if (current !== generated) {
   problems.push(
-    `the README index does not match its headings. ${headings.length} design note(s) exist below it.\n` +
+    `the DESIGN_NOTES.md index does not match its headings. ${headings.length} design note(s) exist below it.\n` +
       `  Run \`npm run check:index -- --write\` to regenerate it.`
   );
 }
@@ -99,9 +103,9 @@ if (duplicates.length > 0) {
 }
 
 if (problems.length > 0) {
-  console.error("\nREADME index check FAILED:\n");
+  console.error("\nDESIGN_NOTES.md index check FAILED:\n");
   for (const problem of problems) console.error(`  - ${problem}\n`);
   process.exit(1);
 }
 
-console.log(`README index ok: ${headings.length} design notes, all linked, no colliding anchors.`);
+console.log(`DESIGN_NOTES.md index ok: ${headings.length} design notes, all linked, no colliding anchors.`);
