@@ -38,8 +38,9 @@ const NEWLINE = String.fromCharCode(10);
 const problems = [];
 
 // --- 1. every tool is documented -------------------------------------------------------------
-// The tool reference lives in README.md; the reasoning (and the tool-by-tool notes) live beside it in
-// docs/DESIGN_NOTES.md. A tool documented in either file is documented, so both are searched.
+// The tool reference lives in README.md; docs/DESIGN_NOTES.md is the short companion that explains the
+// choices behind it and names a few tools by way of example. A tool documented in either file is
+// documented, so both are searched.
 const registered = [...serverSrc.matchAll(/register\(\s*"(unreal_[a-z0-9_]+)"/g)].map((m) => m[1]);
 const docsCombined = `${serverReadme}\n${designNotes}`;
 const undocumented = registered.filter((name) => !docsCombined.includes(name));
@@ -174,9 +175,10 @@ mentionedIn(workflow, "docs/AGENT_WORKFLOW.md");
 // Listed explicitly because deletion is the failure that actually happened, and a missing section
 // leaves no trace for any other check to notice.
 //
-// The document is two files now: README.md is the manual (install, configure, point a client, and the
-// tool reference), and docs/DESIGN_NOTES.md is the journal that used to be the tail of the README.
-// These lists came with the split, and each heading is checked in the file it actually lives in.
+// The document is two files: README.md is the manual (install, configure, point a client, and the
+// tool reference), and docs/DESIGN_NOTES.md is a short page on what the server is, the choices behind
+// it, and the engine strings that cost a call if you do not know them. These lists came with the
+// split, and each heading is checked in the file it actually lives in.
 const REQUIRED_README_SECTIONS = [
   "## Tools exposed",
   "### Graph authoring and organization",
@@ -195,26 +197,12 @@ if (missingSections.length > 0) {
 }
 
 const REQUIRED_DESIGN_NOTE_SECTIONS = [
-  "### UMG",
-  "### Tested with a local 7B",
-  "### Handbooks, for any model driving an engine it cannot recall exactly",
-  "### Acting like a colleague, not a code generator",
-  "### Working on a project that already exists",
-  "### VFX, sound, and animation already work",
-  "### Materials",
-  "### Readable graphs are produced, not requested",
-  "### When something is wrong",
-  "### The quality gate",
-  "### Security: what this bridge does and does not protect you from",
-  "### Team projects: source control and binary assets",
-  "### Two editors open: the silent wrong-project edit",
-  "### Knowing what the agent touched",
-  "### Cost modes",
-  "### Tool profiles",
-  "### Live verification",
-  "### Crash sweep",
-  "### Tool parity is enforced, not assumed",
-  "### Documentation is guarded too",
+  "## What this server is",
+  "## The engine strings you cannot guess",
+  "## Tool profiles",
+  "## Cost modes",
+  "## The compact gateway",
+  "## Security",
 ];
 const missingNotes = REQUIRED_DESIGN_NOTE_SECTIONS.filter((heading) => !designNotes.includes(heading));
 if (missingNotes.length > 0) {

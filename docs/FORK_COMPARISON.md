@@ -98,8 +98,6 @@ one the fork nominally covers.
   one editor. A different model can reorder the two.
 - `wire` is dominated by discovery replies, which is why the per-task spread is wide — the fork's own
   runs range from 100k to 129k on the same five tasks. Read the direction across runs, not one run.
-- These are *current* results, not the frozen record in [DESIGN_NOTES.md](DESIGN_NOTES.md): they
-  change when either server changes, which is why they live here and the
-  [README](../mcp-server/README.md) links them directly. The design note that drove the discovery
-  work is
-  [A compact session's cost is discovery](DESIGN_NOTES.md#a-compact-sessions-cost-is-discovery-and-discovery-had-the-forks-shape-all-along).
+- These are *current* results: they change when either server changes, so they live here and the
+  [README](../mcp-server/README.md) links them directly. The design decision that drove the discovery
+  work is in [The compact gateway](DESIGN_NOTES.md#the-compact-gateway).
