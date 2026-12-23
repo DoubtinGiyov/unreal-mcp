@@ -14,9 +14,9 @@ error if the editor/bridge isn't up.
 
 ## Contents
 
-This file is the manual: install it, point a client at it, and the tools it exposes. The reasoning
-behind each non-obvious decision — one entry per decision, written next to the measurement that
-caused it — is kept in [docs/DESIGN_NOTES.md](../docs/DESIGN_NOTES.md), so this file stays a manual.
+This file is the manual: install it, point a client at it, and the tools it exposes. What the server
+is, the choices behind it, and the engine strings no model can guess are in
+[docs/DESIGN_NOTES.md](../docs/DESIGN_NOTES.md).
 
 **Getting it running**
 [Prerequisites](#prerequisites) · [Setup](#setup) · [Configuration](#configuration) ·
@@ -29,7 +29,7 @@ caused it — is kept in [docs/DESIGN_NOTES.md](../docs/DESIGN_NOTES.md), so thi
 
 **Reference**
 [Tools exposed](#tools-exposed) — every tool, by milestone and area ·
-[Design notes](../docs/DESIGN_NOTES.md) — the reasoning, indexed by its own headings
+[Design notes](../docs/DESIGN_NOTES.md) — what the server is and the choices behind it
 
 ## Prerequisites
 
@@ -94,8 +94,8 @@ Environment variables (all optional):
   enrichment call per `unreal_search_project` invocation (the rest are returned without a
   `summary`, not dropped).
 - `UNREAL_MCP_PROFILE`: default `compact` in process, `search` in what `--print-config` writes. See
-  [Tool profiles](../docs/DESIGN_NOTES.md#tool-profiles-paying-only-for-what-you-use).
-- `UNREAL_MCP_MODE`: default `standard`. See [Cost modes](../docs/DESIGN_NOTES.md#cost-modes-how-much-to-spend-per-build).
+  [Tool profiles](../docs/DESIGN_NOTES.md#tool-profiles).
+- `UNREAL_MCP_MODE`: default `standard`. See [Cost modes](../docs/DESIGN_NOTES.md#cost-modes).
 - `UNREAL_MCP_INSTRUCTIONS`: set to `off` to send no server instructions.
 
 ### Server instructions: saying it once instead of teaching by failure
@@ -498,11 +498,73 @@ The mapping this produced for the project it was built on is written up in
 evidence for saying so, and one hypothesis that was tested and found wrong before anything was
 changed.
 
+### UMG: Widget Blueprints and the screens built from them
+
+| Tool | Bridge command | Purpose |
+| --- | --- | --- |
+| `unreal_create_widget_blueprint` | `create_widget_blueprint` | Create a Widget Blueprint - the asset behind every health bar, menu, HUD and inventory screen. CanvasPanel root by default, the only root that supports free positioning. |
+| `unreal_add_widget` | `add_widget` | Add one widget under the root or a named panel: panels, TextBlock, Button, Image, ProgressBar, Border, SizeBox, Spacer, EditableTextBox, CheckBox, Slider, ScrollBox. |
+| `unreal_list_widgets` | `list_widgets` | The whole widget hierarchy in depth-first order: name, class, parent, depth, slot class and whether it can hold children. Call it before adding or setting a widget, instead of guessing a name. |
+| `unreal_set_widget_property` | `set_widget_property` | Set one property on a widget, or on its layout slot when `onSlot` is true. |
+| `unreal_set_widget_property_binding` | *(composite)* | Fill or clear a UMG property binding - the delegate that drives a TextBlock's Text or a ProgressBar's Percent each frame. Pass a function to bind, omit it to clear. |
+| `unreal_list_widget_bindings` | `list_widget_bindings` | Every binding a Widget Blueprint has: which property is driven by which function, and the event bindings too. An empty list is the honest answer to "why is this label blank". |
+| `unreal_scaffold_widget` | *(composed: create + add widgets + compile + save)* | Build the entire widget in one call. Widgets are added in the order given, so declare a panel before the things inside it. |
+
+### Materials and their instances
+
+| Tool | Bridge command | Purpose |
+| --- | --- | --- |
+| `unreal_create_material` | `create_material` | Create a master Material with BaseColor, Metallic and Roughness exposed as **parameters** rather than baked-in constants, so it can be instanced later. |
+| `unreal_create_material_instance` | `create_material_instance` | A cheap variation of a parent material that overrides some parameters and shares the rest. Ten coloured variants are ten instances, not ten materials. |
+| `unreal_set_material_parameter` | `set_material_parameter` | Override one parameter on a Material Instance. Pass exactly one of scalar, colour or texture, matching the parameter's kind. |
+| `unreal_list_material_parameters` | `list_material_parameters` | Every scalar, colour and texture parameter a Material or Instance exposes, with its kind and whether the asset is an instance. |
+
+### Animation, Behavior Trees and Niagara
+
+| Tool | Bridge command | Purpose |
+| --- | --- | --- |
+| `unreal_read_anim_blueprint` | `read_anim_blueprint` | An Animation Blueprint's state machines, their states, and the condition that moves between them - the part that decides whether an animation ever plays. |
+| `unreal_read_behavior_tree` | `read_behavior_tree` | A Behavior Tree and the blackboard it runs on. The tool for "the enemies are not doing anything"; a Behavior Tree is not a Blueprint, so no other read returns one. |
+| `unreal_read_niagara_system` | `read_niagara_system` | A Niagara system's emitters and the user parameters a Blueprint is allowed to set on it. |
+
+### Tracing, planning and orientation
+
+| Tool | Bridge command | Purpose |
+| --- | --- | --- |
+| `unreal_map_system` | *(composite)* | Map a concept ("health", "inventory", "door") across the Blueprints it spans: what makes it up, how they reference each other, which are risky, and the order to read them. Call it first on an existing project. |
+| `unreal_plan_feature` | *(composite)* | Check a feature request against the project before building it: what already exists, what a change affects, what is new, and the project's own naming and folder conventions. |
+| `unreal_trace_variable` | `trace_variable` | Every Get and Set of a variable across the whole project, with the Blueprint and graph each sits in, and where it is declared. Start here when a value is not what it should be. |
+| `unreal_trace_function_calls` | `trace_function_calls` | Every call to an **engine** function, and whether it can run. Names can be renamed; the engine function a system must eventually call cannot, which is what makes this find the system that is actually live. |
+| `unreal_read_class_defaults` | `read_class_defaults` | What a Blueprint's Class Defaults panel holds, with each property's type and value - the name and current value `unreal_set_class_default` needs first. |
+| `unreal_read_asset_properties` | `read_asset_properties` | The settings inside a plain asset - Data Assets, Curves, Sound Classes, Material Parameter Collections. Nothing else here can see inside one. |
+| `unreal_set_asset_property` | `set_asset_property` | Change one setting inside a plain asset. The change-request path for configuration that lives in neither a Blueprint nor a Data Table. |
+| `unreal_asset_status` | `asset_status` | Whether an asset can actually be written, and if not, why - **before** spending a sequence of edits on it. Check it before editing anything in a project that uses source control. |
+| `unreal_find_source` | *(scans the project's C++ on disk)* | Find the project's C++ and which file defines a symbol. Real projects keep base classes and replication in C++, which no Blueprint tool can see. |
+| `unreal_guide` | *(serves the bundled docs)* | Read one section of the Unreal guides on demand, rather than loading the whole document. |
+| `unreal_list_tools` | *(composite)* | Every tool with a one-line summary and its group, and none of the parameter schemas - how you decide which schemas are worth loading, before `unreal_enable_tools`. |
+| `unreal_epic` | *(delegates to Epic's own plugin)* | Reach Epic's first-party UE 5.8 MCP plugin for what this one covers less well: PCG, Gameplay Ability System, StateTree, Sequencer, MetaHuman and more. |
+| `unreal_screenshot` | *(composite)* | Capture the active viewport (or a running PIE session) as an image you can actually see. The class of question text cannot settle. |
+| `unreal_find_orphans` | *(composite)* | Find actors that lost the partner they depend on: a nav link without its door, a trigger without the thing it triggers. Pairs by position, because the reference is the broken part. |
+
+### C++, the build, and the engine's own tests
+
+| Tool | Bridge command | Purpose |
+| --- | --- | --- |
+| `unreal_compile_cpp` | *(runs the build)* | Compile the project's C++ and return the errors. Call it after editing a `.cpp` or `.h`; without it a model edits and guesses. |
+| `unreal_hot_reload_cpp` | *(composite)* | Patch the compiled change into the editor that is already open - the Ctrl+Alt+F11 a human presses - so the fix can be tested in the same session it was written in. |
+| `unreal_run_tests` | `run_console_command` | Run Unreal's own automation tests and report what failed. Pass `match` for a subset; passing tests are counted, not listed. |
+| `unreal_run_batch` | `run_batch` | Run several **bridge** commands inside one editor transaction, so the whole sequence is a single Ctrl+Z. Not a rollback: on failure it stops and leaves earlier steps applied. |
+
+### Data Tables and the rows in them
+
+| Tool | Bridge command | Purpose |
+| --- | --- | --- |
+| `unreal_set_data_table_row` | `set_data_table_row` | Edit a row that already exists. `unreal_add_data_table_row` refuses when it is there, so this is the repair path. |
+| `unreal_remove_data_table_row` | `remove_data_table_row` | Delete one row by name and hand back everything it contained, so the delete can be undone or restored exactly. |
+| `unreal_check_data_tables` | *(composite)* | Find Data Table rows whose asset references are empty in some rows and filled in others - a silent, expensive bug no Blueprint audit can see, because a cleared reference is not in a graph. |
+
 ## Design notes
 
-Every non-obvious decision behind these tools — what a thing cost before a change and after it,
-written down next to the measurement that caused it — is kept in
-[docs/DESIGN_NOTES.md](../docs/DESIGN_NOTES.md), so this file stays a manual rather than a journal.
-That file is indexed by its own headings, so a section can always be found by name; it is the record
-of why the surface looks the way it does, and it is deliberately never deleted when a number goes
-stale.
+What this server is, the choices behind it, and the engine strings no model can guess are in
+[docs/DESIGN_NOTES.md](../docs/DESIGN_NOTES.md). It is kept short on purpose; the long-form history of
+how each decision was reached lives in git history.
