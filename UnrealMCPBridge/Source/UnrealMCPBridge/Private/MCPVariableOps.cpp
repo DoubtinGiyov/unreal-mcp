@@ -1183,10 +1183,15 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleRenameLocalVariable(const TSha
 	// under the target name. Both are handled here: the declaration is written directly if the
 	// engine declined, then the nodes that belong to this function - its own graph and every
 	// collapsed subgraph nested inside it - are rebound by name.
-	if (!FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*NewName)))
+	//
+	// Every lookup past this point goes through the graph, not through Scope. RenameLocalVariable
+	// ends with MarkBlueprintAsStructurallyModified, which regenerates the function object, so the
+	// UFunction* Scope we resolved above is stale by now: FindScopeGraph compares names against it
+	// and finds nothing, reporting a rename that did happen as rename_failed.
+	if (!FBlueprintEditorUtils::FindLocalVariable(Blueprint, Graph, FName(*NewName)))
 	{
 		UK2Node_FunctionEntry* EntryNode = nullptr;
-		if (FBPVariableDescription* LocalVariable = FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*OldName), &EntryNode))
+		if (FBPVariableDescription* LocalVariable = FBlueprintEditorUtils::FindLocalVariable(Blueprint, Graph, FName(*OldName), &EntryNode))
 		{
 			if (EntryNode) { EntryNode->Modify(); }
 
@@ -1227,8 +1232,8 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleRenameLocalVariable(const TSha
 		}
 	}
 
-	if (FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*OldName)) ||
-		!FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*NewName)))
+	if (FBlueprintEditorUtils::FindLocalVariable(Blueprint, Graph, FName(*OldName)) ||
+		!FBlueprintEditorUtils::FindLocalVariable(Blueprint, Graph, FName(*NewName)))
 	{
 		return FailVar(Result, TEXT("rename_failed"), FString::Printf(
 			TEXT("The editor did not rename \"%s\" to \"%s\" (usually a collision with a parameter or ")
