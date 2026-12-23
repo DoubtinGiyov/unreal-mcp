@@ -221,6 +221,36 @@ const GATEWAY_ONLY = PROFILE === "compact";
 const DISCOVERY_TOOL = GATEWAY_ONLY ? "unreal_call_tool" : "unreal_list_tools";
 
 /**
+ * Short operation names for `compact`, so the common jobs start without a discovery hop.
+ *
+ * The compact surface is one gateway and no advertised tools, so every task used to open the same
+ * way: `match` to find a tool name, then `schema` to learn its arguments. Measured against the fork
+ * this profile mirrors (K2-Workbench's `k2_call`), that double hop on the discovery-heavy tasks - a
+ * comment box, one pin literal - is where the tokens went: it costs more calls AND fatter replies,
+ * and the same model on the same live editor spent ~1.8x the `wire` tokens through our surface as
+ * through the fork's.
+ *
+ * The fix is the one the fork already uses: name the handful of operations a session actually
+ * repeats in the standing text, and let them be spelled short. `tool` still takes a real name -
+ * these are resolved to it before anything else looks. Only on `compact`; `search`, `lazy` and
+ * `full` advertise the tools themselves and are untouched.
+ */
+const COMPACT_TOOL_ALIASES: Record<string, string> = {
+  read: "unreal_read_blueprint_summary",
+  summary: "unreal_read_blueprint_summary",
+  build: "unreal_build_graph",
+  save: "unreal_save_blueprint",
+  compile: "unreal_compile_blueprint",
+  bp: "unreal_create_blueprint",
+  scaffold: "unreal_scaffold_blueprint",
+  fn: "unreal_create_function",
+  var: "unreal_add_variable",
+  set: "unreal_set_pin_default_value",
+  find: "unreal_find_node",
+  comment: "unreal_organize_graph",
+};
+
+/**
  * What the client is told about this server before the conversation starts.
  *
  * MCP has a field for exactly this and it was empty, so everything the model needed to know had to
@@ -371,9 +401,8 @@ function buildInstructions(profile: string): string {
   if (profile === "compact") {
     return [
       "Unreal Engine, driven through a live editor bridge, via ONE gateway tool.",
-      'Run a tool: unreal_call_tool({ tool, args }). Find one: unreal_call_tool({ match: "widget" }).',
-      'Arguments: unreal_call_tool({ schema: "<tool>" }). Nothing else is listed; nothing needs switching on.',
-      "Set UNREAL_MCP_INSTRUCTIONS=off to suppress this text.",
+      "Run: unreal_call_tool({ tool, args }). Short names: read, build, save, compile, bp, fn, var, set, comment.",
+      "Find one with match, read a tool's args with schema. Nothing else is listed or needs switching on.",
     ].join("\n");
   }
 
@@ -3337,8 +3366,13 @@ register(
   "unreal_organize_graph",
   {
     title: "Organize a Blueprint graph: comments and layout",
+    // The first sentence is what `match` searches (see the tool catalogue), so it leads with the words
+    // a caller types - "comment box", "comment" - rather than a poetic opening. Matching "comment"
+    // used to return the LAYOUT tools and not the one that adds a comment: the search could not find
+    // a comment tool by the plainest name for it.
     description:
-      "Graph-organization actions, so generated graphs read like a careful human built them:\n" +
+      "Comment boxes and node comments, plus node layout: the actions that make a generated graph read " +
+      "like a careful human built it.\n" +
       '  - "set_node_comment": nodeId + comment. Sets/clears the comment bubble on one node.\n' +
       '  - "add_comment_box": text + x/y/width/height. Boxes render behind the nodes they cover, and a box OWNS ' +
       "what is inside it - drag the box and those nodes move. So never let two boxes half-overlap: nest one fully " +
@@ -7229,6 +7263,24 @@ register(
           parameters: zodToJsonSchema(impl.shape as never),
         };
       }
+      // On `compact` the reply is the arguments and nothing else. Title, group and on/off state are
+      // standing facts a gateway profile already knows - nothing there is grouped or switched on - and
+      // the trailing note was a second sentence restating the standing instructions, paid on every
+      // schema call. The fork's `docs` reply is this shape, and matching it is most of the
+      // discovery-cost gap this profile had on the tasks that lean on it.
+      if (GATEWAY_ONLY) {
+        const parametersOnly: Record<string, unknown> = {};
+        for (const [name, meta] of Object.entries(found)) {
+          parametersOnly[name] = (meta as { parameters: unknown }).parameters;
+        }
+        return jsonResult({
+          tools: parametersOnly,
+          ...(missing.length > 0
+            ? { unknown: missing, unknownNote: `No tool by that name. Call ${DISCOVERY_TOOL} with \`match\` to find it.` }
+            : {}),
+        });
+      }
+
       return jsonResult({
         tools: found,
         ...(missing.length > 0
@@ -7336,6 +7388,33 @@ register(
     // check_data_tables reports in one call. So a failed search falls back to a second index keyed
     // on failure vocabulary rather than tool vocabulary.
     if (rows.length === 0) {
+      // `compact`: keep the symptom routing - "upgrades aren't showing up in the shop" is the
+      // sentence this project exists to serve, and `match` on tool NAMES cannot answer it - but drop
+      // the argument text around it. The names are the answer; the reasoning that they are a keyword
+      // match is worth the words once and not on a profile that pays for every one.
+      if (GATEWAY_ONLY) {
+        const symptom = matchSymptoms(needle);
+        const known = (symptom?.tools ?? []).filter((name) => toolCatalog.has(name));
+        return jsonResult({
+          matches: [],
+          total: toolCatalog.size,
+          ...(known.length > 0
+            ? {
+                // Named for what it is: a caller that thinks it was understood will trust a wrong
+                // suggestion, and the name alone does not say this matched failure vocabulary.
+                suggested: known.map((name) => [name, toolCatalog.get(name)!.summary.split("\n")[0].trim()]),
+                intent: symptom!.intent,
+              }
+            : {}),
+          next:
+            known.length > 0
+              ? `No tool NAME matched, but "${needle}" reads like a "${symptom!.intent}" request. Run one with ` +
+                `unreal_call_tool({ tool, args }); its arguments with unreal_call_tool({ schema: "<name>" }).`
+              : `No tool name matched. Try different words, or unreal_call_tool({ tool: "unreal_audit_project", ` +
+                `args: {} }) for project-wide problems, unreal_call_tool({ tool: "unreal_search_project", ` +
+                `args: { query: "..." } }) to find an asset.`,
+        });
+      }
       const symptom = matchSymptoms(needle);
       const known = (symptom?.tools ?? []).filter((name) => toolCatalog.has(name));
       const groupsFor = [...new Set(known.map((name) => toolCatalog.get(name)!.group))].sort();
@@ -7440,6 +7519,22 @@ register(
                   `unreal_audit_project (finds problems project-wide), unreal_project_health (what does not ` +
                   `compile) or unreal_search_project (finds an asset by what it contains).`,
             }),
+      });
+    }
+
+    // `compact`: a lean, capped tuple list, the shape the fork's `matches` reply uses. The envelope
+    // the other profiles carry - `of`, per-row `group`/`on`, `groupsNotYetOn`, and a `next` restating
+    // the standing text - is standing knowledge on a profile with one tool and nothing to switch on,
+    // and it was paid on every discovery call: a broad `match` came out at ~4.5k chars against the
+    // fork's ~1.8k on the same query and catalogue. Summaries are cut to their first line, which is
+    // what "the first sentence of the description" was meant to be - a few tools carry a second
+    // paragraph that was never meant to ride along here.
+    if (GATEWAY_ONLY) {
+      const MATCH_LIMIT = 12;
+      return jsonResult({
+        matches: rows.slice(0, MATCH_LIMIT).map((r) => [r.name, r.summary.split("\n")[0].trim()]),
+        total: rows.length,
+        next: `Run one: unreal_call_tool({ tool: "<name>", args }); its exact arguments: unreal_call_tool({ schema: "<name>" }).`,
       });
     }
 
@@ -7642,8 +7737,8 @@ register(
     // entire reason this tool stands at all.
     description:
       PROFILE === "compact"
-        ? "Run any Unreal tool through this one, find one, or read a tool's exact arguments. " +
-          "It is the only tool listed, and nothing needs switching on."
+        ? "Run any Unreal tool through this one, find one, or read a tool's arguments. Short names " +
+          "work. The only tool listed; nothing needs switching on."
         : "Runs any tool by name and returns its result, without adding it to the tool list. " +
           "unreal_enable_tools changes that list, which re-reads the whole conversation at full price on the next " +
           "turn - a bargain for a tool you use ten times, the most expensive way to make one call.\n\n" +
@@ -7658,7 +7753,7 @@ register(
     inputSchema:
       PROFILE === "compact"
         ? {
-            tool: z.string().optional().describe("Exact tool name. Omit to use match or schema."),
+            tool: z.string().optional().describe("Tool name or short name. Omit to use match or schema."),
             args: z.record(z.unknown()).optional().describe("The tool's arguments."),
             match: z.string().optional().describe("Find tools by name, group or description."),
             schema: z
@@ -7693,7 +7788,18 @@ register(
         );
       }
       return (await (lister.handler as unknown as (a: unknown, b: unknown) => Promise<unknown>)(
-        { match, schema: requestedSchema },
+        // A short name works everywhere a tool name does on `compact`, `schema` included - otherwise a
+        // model that learned "build" from the standing text and then asked for its arguments would be
+        // told there is no such tool.
+        {
+          match,
+          schema:
+            requestedSchema === undefined
+              ? undefined
+              : (Array.isArray(requestedSchema) ? requestedSchema : [requestedSchema]).map((n) =>
+                  GATEWAY_ONLY ? COMPACT_TOOL_ALIASES[n] ?? n : n
+                ),
+        },
         extra
       )) as never;
     }
@@ -7710,6 +7816,13 @@ register(
       return errorResult(
         new Error("bad_param: unreal_call_tool cannot call itself. Name the tool you actually want to run.")
       );
+    }
+
+    // Short names resolve to the tool they stand for before any lookup, so everything downstream -
+    // the near-miss search, the ground-truth gate, the dispatch - sees the real name. See
+    // COMPACT_TOOL_ALIASES.
+    if (GATEWAY_ONLY && COMPACT_TOOL_ALIASES[tool]) {
+      tool = COMPACT_TOOL_ALIASES[tool];
     }
 
     const impl = toolImpls.get(tool);

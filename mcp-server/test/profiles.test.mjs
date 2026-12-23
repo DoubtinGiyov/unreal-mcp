@@ -651,3 +651,59 @@ test("compact discovery replies never name a tool the profile does not carry", a
   // The unknown-schema note specifically has to route through the gateway's own `match`.
   assert.match(textOf(4), /unreal_call_tool with `match`/);
 });
+
+test("the compact discovery replies are lean, capped tuples, not the list_tools envelope", async () => {
+  // The token cost of a compact session is dominated by discovery, because every task on this profile
+  // opens with `match`/`schema`. Driven head-to-head against the fork this profile mirrors
+  // (K2-Workbench), the compact reply carried `matched`/`of`/per-row `group`+`on`/`groupsNotYetOn`
+  // and a `next` restating the standing text, on every call, and broad queries were uncapped - a
+  // single `match "variable"` came out at ~4.5k chars against the fork's ~1.8k. These hold the reply
+  // to the fork's shape: a capped tuple list, nothing that is standing knowledge on a gateway profile.
+  const messages = await callServer("compact", [
+    { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "unreal_call_tool", arguments: { match: "data table" } } },
+    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "unreal_call_tool", arguments: { schema: "unreal_save_asset" } } },
+  ]);
+  const payload = (id) => JSON.parse(messages.find((m) => m.id === id).result.content[0].text);
+
+  const match = payload(2);
+  assert.ok(Array.isArray(match.matches) && match.matches.length > 0, "a hit returns matches");
+  assert.ok(
+    match.matches.every((m) => Array.isArray(m) && m.length === 2 && typeof m[0] === "string"),
+    "each match is a [name, summary] pair, not a per-row object"
+  );
+  assert.equal(match.tools, undefined, "the tabular `tools` shape is list_tools, not the compact gateway");
+  assert.equal(match.of, undefined, "`of` is standing knowledge on a one-tool profile");
+  assert.equal(match.groupsNotYetOn, undefined, "nothing is switched on here");
+  assert.equal(typeof match.total, "number", "the count survives, so a capped list is not read as the whole set");
+  assert.ok(match.matches.length <= 12, `the tuple list must be capped, got ${match.matches.length}`);
+
+  const schema = payload(3);
+  assert.ok(schema.tools?.unreal_save_asset?.properties, "schema returns the tool's parameters");
+  assert.equal(schema.tools.unreal_save_asset.title, undefined, "title/group/on are standing on this profile");
+  assert.equal(schema.note, undefined, "and the dispatch note restates the standing instructions");
+});
+
+test("the compact gateway resolves the short operation names it advertises", async () => {
+  // The standing text names read/build/save/compile/bp/fn/var/set/comment. They are the fork's own
+  // device for starting the common jobs without a discovery hop; on a discovery-heavy task that hop
+  // was most of the cost. A short name that is advertised but does not resolve is worse than none -
+  // the model follows the instruction and the call fails.
+  const messages = await callServer("compact", [
+    { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "unreal_call_tool", arguments: { schema: "build" } } },
+    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "unreal_call_tool", arguments: { tool: "save" } } },
+  ]);
+  const textOf = (id) =>
+    (messages.find((m) => m.id === id)?.result?.content ?? []).map((c) => c.text ?? "").join("\n");
+
+  // `schema` on a short name must reach the real tool's parameters, not report an unknown tool.
+  assert.match(textOf(2), /unreal_build_graph/, "schema must resolve `build` to the real tool");
+  assert.match(textOf(2), /nodeType/, "and return that tool's real parameters");
+  assert.doesNotMatch(textOf(2), /unknown/, "a short name is not an unknown tool");
+
+  // A dispatch on a short name must reach the real tool's own validation. No editor here, but the
+  // args error names the resolved tool, which is what proves the alias landed.
+  const dispatched = messages.find((m) => m.id === 3);
+  assert.equal(dispatched?.result?.isError, true, "save with no args is a bad call by the real tool's rules");
+  assert.match(textOf(3), /unreal_save_blueprint/, "the alias must resolve to the real tool before dispatch");
+  assert.doesNotMatch(textOf(3), /unknown_tool/, "and must not be reported as an unknown tool");
+});
