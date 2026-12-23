@@ -346,30 +346,101 @@ const SCENARIOS = {
   },
 
   /**
-   * Set a user function's Pure flag - what a UMG property binding requires, and a different tool from
-   * the variable attributes above even though both are "tick a checkbox on an existing declaration".
+   * Declare a variable INSIDE a function rather than on the Blueprint - a local. It is a different
+   * scope and a different declaration from a member variable, and the request says "local" in plain
+   * English without naming a tool. Both this surface and the fork can do it (ours via
+   * unreal_add_local_variable, the fork via its patch operation), so it is a fair head-to-head.
    */
-  funcflags: {
+  localvar: {
     async setup(n) {
       await send("create_blueprint", { packagePath: `${FOLDER}/${n}`, parentClass: "Actor", save: false });
       await send("create_function", {
         path: objPath(n),
-        functionName: "GetScore",
-        outputs: [{ name: "Score", type: "float" }],
+        functionName: "Compute",
+        outputs: [{ name: "Result", type: "float" }],
       });
       await send("compile_blueprint", { path: objPath(n) });
       await send("save_blueprint", { path: objPath(n) });
     },
     request: (n) =>
-      `The Blueprint ${FOLDER}/${n} has a function called GetScore. Make it a Pure function - no execution ` +
-      `pins - because it is about to be used as a widget property binding. Do not change its name or its ` +
-      `output. Compile and save when done.`,
+      `The Blueprint ${FOLDER}/${n} has a function called Compute. Add a local variable called Temp of ` +
+      `type float to that function - a local, scoped to Compute, not a member variable on the Blueprint. ` +
+      `Do not touch the function's Result output. Compile and save when done.`,
     async verify(n) {
-      const info = await send("get_function_info", { path: objPath(n), functionName: "GetScore" });
-      const fn = (info.functions ?? []).find((f) => f.name === "GetScore");
-      if (!fn) return { done: false, why: "the GetScore function is gone" };
-      if (!fn.pure) return { done: false, why: "GetScore is not marked Pure" };
-      return { done: true, why: "GetScore is now a pure function" };
+      const locals = await send("list_local_variables", { path: objPath(n), functionName: "Compute" });
+      const temp = (locals.variables ?? []).find((v) => v.variable === "Temp" && v.function === "Compute");
+      if (!temp) return { done: false, why: "no local variable Temp on Compute" };
+      const info = await send("get_function_info", { path: objPath(n), functionName: "Compute" });
+      const fn = (info.functions ?? []).find((f) => f.name === "Compute");
+      if (!fn) return { done: false, why: "DESTRUCTIVE: the Compute function is gone" };
+      return { done: true, why: "a local float Temp was declared inside Compute, which survived" };
+    },
+  },
+
+  /**
+   * Group an existing function in the palette by giving it a category - member metadata on a
+   * function, not a variable and not the function body. Ours is unreal_set_function_category, the
+   * fork's is its patch operation's function-meta, so both can do it.
+   */
+  fnmeta: {
+    async setup(n) {
+      await send("create_blueprint", { packagePath: `${FOLDER}/${n}`, parentClass: "Actor", save: false });
+      await send("create_function", {
+        path: objPath(n),
+        functionName: "Compute",
+        outputs: [{ name: "Result", type: "float" }],
+      });
+      await send("compile_blueprint", { path: objPath(n) });
+      await send("save_blueprint", { path: objPath(n) });
+    },
+    request: (n) =>
+      `The Blueprint ${FOLDER}/${n} has a function called Compute. Set that function's category to ` +
+      `"Gameplay" so it groups under Gameplay in the node palette. Do not change its name, its inputs ` +
+      `or its outputs. Compile and save when done.`,
+    async verify(n) {
+      const info = await send("get_function_info", { path: objPath(n), functionName: "Compute" });
+      const fn = (info.functions ?? []).find((f) => f.name === "Compute");
+      if (!fn) return { done: false, why: "the Compute function is gone" };
+      if (fn.category !== "Gameplay") {
+        return { done: false, why: `Compute's category is ${JSON.stringify(fn.category)}, not "Gameplay"` };
+      }
+      return { done: true, why: 'Compute now carries the "Gameplay" category with its signature intact' };
+    },
+  },
+
+  /**
+   * Delete a node from a graph and leave the rest of it standing - the destructive-edit counterpart
+   * of create, where the failure that matters is taking too much with it. Ours is unreal_remove_node,
+   * the fork's is its rmnode operation; both advertise it.
+   */
+  rmnode: {
+    async setup(n) {
+      await send("create_blueprint", { packagePath: `${FOLDER}/${n}`, parentClass: "Actor", save: false });
+      await send("build_graph", {
+        path: objPath(n),
+        graphName: "EventGraph",
+        nodes: [
+          { ref: "ev", nodeType: "Event", eventName: "ReceiveBeginPlay" },
+          { ref: "say", nodeType: "CallFunction", functionName: "PrintString", className: "KismetSystemLibrary" },
+        ],
+        connections: [{ from: "ev.then", to: "say.execute" }],
+        pinDefaults: [{ node: "say", pin: "InString", value: "remove me" }],
+      });
+      await send("compile_blueprint", { path: objPath(n) });
+      await send("save_blueprint", { path: objPath(n) });
+    },
+    request: (n) =>
+      `The Blueprint ${FOLDER}/${n} has a BeginPlay handler that prints a string. Delete the Print String ` +
+      `node from that chain so BeginPlay drives nothing. Keep the BeginPlay event itself, and do not add ` +
+      `anything. Compile and save when done.`,
+    async verify(n) {
+      const summary = await summaryOf(n);
+      const nodes = summary.nodes ?? [];
+      const stillPrints = nodes.some((node) => /print\s*string/i.test(node.title ?? ""));
+      if (stillPrints) return { done: false, why: "the Print String node is still there" };
+      const event = nodes.find((node) => /BeginPlay/i.test(node.title ?? ""));
+      if (!event) return { done: false, why: "DESTRUCTIVE: the BeginPlay event was removed too" };
+      return { done: true, why: "the Print String node is gone and BeginPlay survived" };
     },
   },
 };
