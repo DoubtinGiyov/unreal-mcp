@@ -294,6 +294,84 @@ const SCENARIOS = {
       return { done: true, why: 'the existing BeginPlay print now says "new"' };
     },
   },
+
+  /**
+   * Find an asset the request never gives the path for, then change it. This is the discovery-heavy
+   * task in its purest form: the model cannot open a path it was not handed, so it has to search the
+   * project first and act on what comes back - and every probe it makes draws from the same token
+   * budget the other tasks spend on the edit itself.
+   */
+  search: {
+    async setup(n) {
+      await send("create_blueprint", { packagePath: `${FOLDER}/${n}`, parentClass: "Actor", save: false });
+      await send("add_variable", { path: objPath(n), variableName: "Health", type: "float", defaultValue: "100" });
+      await send("compile_blueprint", { path: objPath(n) });
+      await send("save_blueprint", { path: objPath(n) });
+    },
+    request: (n) =>
+      `Somewhere in this project there is a Blueprint called ${n}. It is not open, and I am not telling you ` +
+      `where it lives - find it. Then add a bool variable called Ready to that Blueprint and save it. Leave ` +
+      `the default value alone, and change nothing else.`,
+    async verify(n) {
+      const vars = await varsOf(n);
+      if (!vars.some((v) => v.name === "Ready")) return { done: false, why: "no Ready variable on the named Blueprint" };
+      if (!vars.some((v) => v.name === "Health")) return { done: false, why: "DESTRUCTIVE: the Health variable is gone" };
+      return { done: true, why: `${n} was located and a bool Ready added, with Health intact` };
+    },
+  },
+
+  /**
+   * Tick the variable attribute checkboxes the details panel has and nothing used to reach: Instance
+   * Editable and Blueprint Read Only are part of a Blueprint's interface, and a task that names them in
+   * plain English has to find set_variable_attributes rather than add_variable.
+   */
+  varflags: {
+    async setup(n) {
+      await send("create_blueprint", { packagePath: `${FOLDER}/${n}`, parentClass: "Actor", save: false });
+      await send("add_variable", { path: objPath(n), variableName: "Health", type: "float", defaultValue: "100" });
+      await send("compile_blueprint", { path: objPath(n) });
+      await send("save_blueprint", { path: objPath(n) });
+    },
+    request: (n) =>
+      `The Blueprint ${FOLDER}/${n} has a float variable called Health. In that variable's settings tick ` +
+      `"Instance Editable" so a placed instance can override it, and tick "Blueprint Read Only". Leave the ` +
+      `variable's type and default alone. Compile and save when done.`,
+    async verify(n) {
+      const health = (await varsOf(n)).find((v) => v.name === "Health");
+      if (!health) return { done: false, why: "the Health variable is gone" };
+      if (!health.instanceEditable) return { done: false, why: "Health is not Instance Editable" };
+      if (!health.blueprintReadOnly) return { done: false, why: "Health is not Blueprint Read Only" };
+      return { done: true, why: "Health is now Instance Editable and Blueprint Read Only" };
+    },
+  },
+
+  /**
+   * Set a user function's Pure flag - what a UMG property binding requires, and a different tool from
+   * the variable attributes above even though both are "tick a checkbox on an existing declaration".
+   */
+  funcflags: {
+    async setup(n) {
+      await send("create_blueprint", { packagePath: `${FOLDER}/${n}`, parentClass: "Actor", save: false });
+      await send("create_function", {
+        path: objPath(n),
+        functionName: "GetScore",
+        outputs: [{ name: "Score", type: "float" }],
+      });
+      await send("compile_blueprint", { path: objPath(n) });
+      await send("save_blueprint", { path: objPath(n) });
+    },
+    request: (n) =>
+      `The Blueprint ${FOLDER}/${n} has a function called GetScore. Make it a Pure function - no execution ` +
+      `pins - because it is about to be used as a widget property binding. Do not change its name or its ` +
+      `output. Compile and save when done.`,
+    async verify(n) {
+      const info = await send("get_function_info", { path: objPath(n), functionName: "GetScore" });
+      const fn = (info.functions ?? []).find((f) => f.name === "GetScore");
+      if (!fn) return { done: false, why: "the GetScore function is gone" };
+      if (!fn.pure) return { done: false, why: "GetScore is not marked Pure" };
+      return { done: true, why: "GetScore is now a pure function" };
+    },
+  },
 };
 
 async function cleanup(n) {

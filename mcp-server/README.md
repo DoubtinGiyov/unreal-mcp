@@ -7493,6 +7493,7 @@ anybody noticed.
 - [What a whole task costs, and where dispatch stops paying](#what-a-whole-task-costs-and-where-dispatch-stops-paying)
 - [What a real agent actually spends: `trial:agent-tasks`](#what-a-real-agent-actually-spends-trialagent-tasks)
 - [A compact session's cost is discovery, and discovery had the fork's shape all along](#a-compact-sessions-cost-is-discovery-and-discovery-had-the-forks-shape-all-along)
+- [The suite grew three tasks, and the fork cannot do two of them](#the-suite-grew-three-tasks-and-the-fork-cannot-do-two-of-them)
 - [Fixing the same four lines twice is how they got wrong in the first place](#fixing-the-same-four-lines-twice-is-how-they-got-wrong-in-the-first-place)
 - [What the replication trial was always meant to print](#what-the-replication-trial-was-always-meant-to-print)
 - [Running all of them, which nobody had done at once](#running-all-of-them-which-nobody-had-done-at-once)
@@ -8400,6 +8401,9 @@ half and not the half people have:
 | `rename` | rename an existing variable and confirm the graph node reading it was rebound |
 | `comment` | label an existing graph with a comment box without touching its logic |
 | `pin` | retarget one literal on an existing wire without rebuilding the graph |
+| `search` | find a Blueprint the request never gives the path for, then add a variable to it |
+| `varflags` | tick Instance Editable and Blueprint Read Only on an existing variable |
+| `funcflags` | mark an existing user function Pure, as a widget binding requires |
 
 Because `--server` points at any server speaking this bridge protocol, the same task can be run
 through a fork and the two compared against the SAME editor — `--compare <other-dist-index.js>`. The
@@ -8450,7 +8454,8 @@ The standing block came **down**, not up — 269 → 259 tokens — because the 
 standing text drop its "nothing needs switching on" restatement. Two `test/profiles.test.mjs` cases
 hold the tuple shape, the cap, and that every advertised short name resolves.
 
-Head-to-head, one live editor and one model, all five tasks at ≤16 steps (before: 4 runs; after: 3):
+Head-to-head, one live editor and one model, all five original tasks at ≤16 steps (before: 4 runs;
+after: 3):
 
 | run | ours: calls / wire | ours pass | fork: calls / wire | fork pass |
 |---|---:|---:|---:|---:|
@@ -8465,6 +8470,38 @@ is the honest reading rather than a win either way. The single `after` failure w
 because `match` searches a tool's first description line and that tool's began "Graph-organization
 actions...". The model found it anyway, but every session pays for the miss; that line now leads with
 "Comment boxes and node comments...", so `match "comment"` returns it.
+
+### The suite grew three tasks, and the fork cannot do two of them
+
+Three scenarios were added because the five above only *changed existing structure* — none of them
+asked for a tool the fork might lack, so a comparison on them alone could not see a capability gap:
+
+| task | what it does |
+|---|---|
+| `search` | find a Blueprint the request never gives the path for, then add a variable to it |
+| `varflags` | tick Instance Editable and Blueprint Read Only on an existing variable |
+| `funcflags` | mark an existing user function Pure, as a UMG binding requires |
+
+Three paired runs — ours vs the fork, one live editor, one model, all eight tasks at ≤16 steps:
+
+| run | ours: calls / wire | ours pass | fork: calls / wire | fork pass |
+|---|---:|---:|---:|---:|
+| 1 | 82 / 147,236 | 7/8 | 172 / 334,373 | 6/8 |
+| 2 | 89 / 148,855 | 7/8 | 165 / 334,440 | 6/8 |
+| 3 | 89 / 153,973 | 7/8 | 183 / 335,389 | 6/8 |
+| **avg** | **86.7 / 150,021** | **21/24** | 173.3 / 334,734 | 18/24 |
+
+The fork is more than twice the `wire` and twice the calls, and it is not a discovery artefact: on
+the six tasks both can attempt, ours is ~123k against its ~151k per run. Its two failures are the
+same two every run — `varflags` and `funcflags` — where its compact surface has no such tool at all
+(its compact operations name a single unregistered variable-details operation instead), so the model
+flails for ~90k `wire` before giving up. These are exactly the tools this fork exists to build.
+
+The one task the fork does better is `comment`: it passes it 3/3 while ours passes 0/3 in the suite.
+Run alone, ours passes 2 of 3, so it is a planning-variance weak spot rather than a broken surface —
+the traced runs reach `unreal_organize_graph add_comment_box` and the box is added, and the failing
+ones simply spend the budget on `review_layout` and `auto_layout_graph` first. It is the task to
+watch, not a defect the comparison found.
 
 ### Fixing the same four lines twice is how they got wrong in the first place
 
