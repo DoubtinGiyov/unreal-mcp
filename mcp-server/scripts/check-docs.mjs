@@ -30,6 +30,7 @@ const repoRoot = join(here, "..", "..");
 const serverSrc = readFileSync(join(here, "..", "src", "index.ts"), "utf8");
 const serverReadme = readFileSync(join(here, "..", "README.md"), "utf8");
 const designNotes = readFileSync(join(repoRoot, "docs", "DESIGN_NOTES.md"), "utf8");
+const forkComparison = readFileSync(join(repoRoot, "docs", "FORK_COMPARISON.md"), "utf8");
 const complaints = readFileSync(join(repoRoot, "docs", "COMPLAINTS_SOLVED.md"), "utf8");
 const workflow = readFileSync(join(repoRoot, "docs", "AGENT_WORKFLOW.md"), "utf8");
 
@@ -66,6 +67,7 @@ if (undocumented.length > 0) {
 const docFiles = [
   ["mcp-server/README.md", serverReadme],
   ["docs/DESIGN_NOTES.md", designNotes],
+  ["docs/FORK_COMPARISON.md", forkComparison],
   ["docs/COMPLAINTS_SOLVED.md", complaints],
   ["docs/AGENT_WORKFLOW.md", workflow],
 ];
@@ -131,6 +133,7 @@ const mentionedIn = (text, label) => {
 mentionedIn(serverSrc, "mcp-server/src/index.ts (instructions, hints and fallbacks)");
 mentionedIn(serverReadme, "mcp-server/README.md");
 mentionedIn(designNotes, "docs/DESIGN_NOTES.md");
+mentionedIn(forkComparison, "docs/FORK_COMPARISON.md");
 mentionedIn(complaints, "docs/COMPLAINTS_SOLVED.md");
 mentionedIn(workflow, "docs/AGENT_WORKFLOW.md");
 

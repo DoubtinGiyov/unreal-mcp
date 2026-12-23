@@ -24,6 +24,7 @@ caused it — is kept in [docs/DESIGN_NOTES.md](../docs/DESIGN_NOTES.md), so thi
 
 **Using it well**
 [Recommended agent workflow](#recommended-agent-workflow) · [What this costs today](#what-this-costs-today) ·
+[Compared with the K2-Workbench fork](#compared-with-the-k2-workbench-fork) ·
 [Notes / limitations](#notes--limitations)
 
 **Reference**
@@ -221,6 +222,18 @@ The three flagship journeys — a bug, a feature and a change, each run from the
 would type — cost **9 calls and about 4,418 tokens of replies** together. `npm run trial:workflows`
 prints that, and it is the number worth watching: it is what the work actually costs, rather than
 what the surface weighs.
+
+## Compared with the K2-Workbench fork
+
+This server shares a loopback bridge protocol with the colleague's fork (`K2-Workbench`), so the same
+agent tasks can be driven through both against the **same live editor and the same model**. On the
+seven tasks both can complete, ours is ahead on **both** tool calls and `wire` tokens in every one of
+five paired runs — 66.0 calls / 117,070 `wire` against the fork's 93.2 / 174,198 — and it finishes all
+ten tasks where the fork finishes seven.
+
+The runs, the per-task breakdown, the ten scenarios and the method are in
+[docs/FORK_COMPARISON.md](../docs/FORK_COMPARISON.md), produced by
+[`scripts/trial-agent-tasks.mjs`](scripts/trial-agent-tasks.mjs) (`--compare <fork>/dist/index.js`).
 
 ## Tools exposed
 
