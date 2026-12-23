@@ -1176,6 +1176,42 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleRenameLocalVariable(const TSha
 
 	FBlueprintEditorUtils::RenameLocalVariable(Blueprint, Scope, FName(*OldName), FName(*NewName));
 
+	// The engine's local-variable rename only rewrites references in the function's own top-level
+	// graph. A node inside a collapsed subgraph (a K2Node_Composite's bound graph) is never visited,
+	// keeps the old name, and the Blueprint then fails to compile even though the declaration moved.
+	// The engine also refuses the whole rename when the compiled UFunction still carries a property
+	// under the target name. Both are handled here: the declaration is written directly if the
+	// engine declined, then every node in every graph - subgraphs included - is rebound by name.
+	if (!FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*NewName)))
+	{
+		UK2Node_FunctionEntry* EntryNode = nullptr;
+		if (FBPVariableDescription* LocalVariable = FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*OldName), &EntryNode))
+		{
+			if (EntryNode) { EntryNode->Modify(); }
+
+			LocalVariable->VarName = FName(*NewName);
+			LocalVariable->FriendlyName = FName::NameToDisplayString(NewName, LocalVariable->VarType.PinCategory == UEdGraphSchema_K2::PC_Boolean);
+		}
+	}
+
+	{
+		TArray<UEdGraph*> AllGraphs;
+		Blueprint->GetAllGraphs(AllGraphs);
+		for (UEdGraph* CurrentGraph : AllGraphs)
+		{
+			if (!CurrentGraph) { continue; }
+
+			for (UEdGraphNode* GraphNode : CurrentGraph->Nodes)
+			{
+				if (UK2Node* K2Node = Cast<UK2Node>(GraphNode))
+				{
+					K2Node->Modify();
+					K2Node->HandleVariableRenamed(Blueprint, Blueprint->GeneratedClass, CurrentGraph, FName(*OldName), FName(*NewName));
+				}
+			}
+		}
+	}
+
 	if (FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*OldName)) ||
 		!FBlueprintEditorUtils::FindLocalVariable(Blueprint, Scope, FName(*NewName)))
 	{
