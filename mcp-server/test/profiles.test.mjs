@@ -707,3 +707,25 @@ test("the compact gateway resolves the short operation names it advertises", asy
   assert.match(textOf(3), /unreal_save_blueprint/, "the alias must resolve to the real tool before dispatch");
   assert.doesNotMatch(textOf(3), /unknown_tool/, "and must not be reported as an unknown tool");
 });
+
+test("a compact match answers a plain phrase by its words, and leads with the tool that owns them", async () => {
+  // A model reaches for multi-word phrases - "read blueprint graph", "review layout" - and the
+  // substring filter answered every one of them with "No tool name matched": a dead end that cost a
+  // call and taught nothing, so the model guessed another phrase and paid again. A traced comment-box
+  // session spent more than half its calls this way and lost its step budget on them. The reply is now
+  // the tools that carry the words, best first, so a phrase lands and the tool that ADDS a comment box
+  // leads the list for "comment" instead of sitting third behind two layout tools.
+  const messages = await callServer("compact", [
+    { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "unreal_call_tool", arguments: { match: "read blueprint graph" } } },
+    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "unreal_call_tool", arguments: { match: "comment" } } },
+  ]);
+  const payload = (id) => JSON.parse(messages.find((m) => m.id === id).result.content[0].text);
+
+  const phrase = payload(2);
+  const names = phrase.matches.map((m) => m[0]);
+  assert.ok(names.length > 0, "a plain phrase returns matches rather than a dead end");
+  assert.equal(names[0], "unreal_read_blueprint_summary", "the best carrier of the words leads");
+
+  const comment = payload(3);
+  assert.equal(comment.matches[0][0], "unreal_organize_graph", "the tool that ADDS a comment box leads `comment`");
+});

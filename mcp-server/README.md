@@ -7493,7 +7493,7 @@ anybody noticed.
 - [What a whole task costs, and where dispatch stops paying](#what-a-whole-task-costs-and-where-dispatch-stops-paying)
 - [What a real agent actually spends: `trial:agent-tasks`](#what-a-real-agent-actually-spends-trialagent-tasks)
 - [A compact session's cost is discovery, and discovery had the fork's shape all along](#a-compact-sessions-cost-is-discovery-and-discovery-had-the-forks-shape-all-along)
-- [The suite grew three tasks, and the fork cannot do two of them](#the-suite-grew-three-tasks-and-the-fork-cannot-do-two-of-them)
+- [The suite grew five tasks, all on the fork's own surface, and it fails three every run](#the-suite-grew-five-tasks-all-on-the-forks-own-surface-and-it-fails-three-every-run)
 - [Fixing the same four lines twice is how they got wrong in the first place](#fixing-the-same-four-lines-twice-is-how-they-got-wrong-in-the-first-place)
 - [What the replication trial was always meant to print](#what-the-replication-trial-was-always-meant-to-print)
 - [Running all of them, which nobody had done at once](#running-all-of-them-which-nobody-had-done-at-once)
@@ -8403,7 +8403,9 @@ half and not the half people have:
 | `pin` | retarget one literal on an existing wire without rebuilding the graph |
 | `search` | find a Blueprint the request never gives the path for, then add a variable to it |
 | `varflags` | tick Instance Editable and Blueprint Read Only on an existing variable |
-| `funcflags` | mark an existing user function Pure, as a widget binding requires |
+| `localvar` | declare a local variable *inside* an existing function, not on the Blueprint |
+| `fnmeta` | give an existing function a palette category, leaving its signature intact |
+| `rmnode` | delete one node from a chain and leave the event standing |
 
 Because `--server` points at any server speaking this bridge protocol, the same task can be run
 through a fork and the two compared against the SAME editor — `--compare <other-dist-index.js>`. The
@@ -8471,37 +8473,56 @@ because `match` searches a tool's first description line and that tool's began "
 actions...". The model found it anyway, but every session pays for the miss; that line now leads with
 "Comment boxes and node comments...", so `match "comment"` returns it.
 
-### The suite grew three tasks, and the fork cannot do two of them
+### The suite grew five tasks, all on the fork's own surface, and it fails three every run
 
-Three scenarios were added because the five above only *changed existing structure* — none of them
-asked for a tool the fork might lack, so a comparison on them alone could not see a capability gap:
+Five scenarios were added because the originals only *changed existing structure* — none asked for a
+tool the fork might lack, so a comparison on them alone could not see a gap:
 
 | task | what it does |
 |---|---|
 | `search` | find a Blueprint the request never gives the path for, then add a variable to it |
 | `varflags` | tick Instance Editable and Blueprint Read Only on an existing variable |
-| `funcflags` | mark an existing user function Pure, as a UMG binding requires |
+| `localvar` | declare a local variable *inside* an existing function, not on the Blueprint |
+| `fnmeta` | give an existing function a palette category, leaving its signature intact |
+| `rmnode` | delete one node from a chain and leave the event standing |
 
-Three paired runs — ours vs the fork, one live editor, one model, all eight tasks at ≤16 steps:
+An earlier version of this suite included `funcflags` — mark a function Pure — and reported that the
+fork could not do two of the tasks. That was half wrong, and worth correcting because it is easy to
+make: "our model did not find it" is not "the fork cannot". Reading the fork's own surface, its
+`k2_apply_blueprint_patch` covers a `variable-meta` (every field of its `variableDetails`, including
+`instanceEditable` and `blueprintReadOnly`), a `function-meta` (`category`, `access`, `description`)
+and `locals` — so `varflags`, `localvar` and `fnmeta` are all on its surface — and `rmnode` is one of
+its named operations. It genuinely cannot do `funcflags`: its `function-meta` has no `pure`, and it
+has no `set_function_flags` at all (an in-engine probe of the real dispatch path had already shown
+this). So `funcflags` is gone, and every task below is one the fork nominally covers.
+
+Three paired runs — ours vs the fork, one live editor, one model, all ten tasks at ≤16 steps:
 
 | run | ours: calls / wire | ours pass | fork: calls / wire | fork pass |
 |---|---:|---:|---:|---:|
-| 1 | 82 / 147,236 | 7/8 | 172 / 334,373 | 6/8 |
-| 2 | 89 / 148,855 | 7/8 | 165 / 334,440 | 6/8 |
-| 3 | 89 / 153,973 | 7/8 | 183 / 335,389 | 6/8 |
-| **avg** | **86.7 / 150,021** | **21/24** | 173.3 / 334,734 | 18/24 |
+| 1 | 100 / 174,403 | **10/10** | 204 / 399,376 | 7/10 |
+| 2 | 91 / 180,673 | **10/10** | 203 / 420,917 | 7/10 |
+| 3 | 99 / 166,339 | **10/10** | 203 / 421,625 | 7/10 |
+| **avg** | **96.7 / 173,805** | **30/30** | 203.3 / 413,973 | 21/30 |
 
-The fork is more than twice the `wire` and twice the calls, and it is not a discovery artefact: on
-the six tasks both can attempt, ours is ~123k against its ~151k per run. Its two failures are the
-same two every run — `varflags` and `funcflags` — where its compact surface has no such tool at all
-(its compact operations name a single unregistered variable-details operation instead), so the model
-flails for ~90k `wire` before giving up. These are exactly the tools this fork exists to build.
+Ours is 30/30; the fork fails the same three every run. And the failure is not where a first reading
+would put it: on the **seven** tasks both complete, the two are level on `wire` (~166–181k ours
+against ~165–172k fork) and close on calls. The whole gap is the three it fails — `varflags`,
+`localvar`, `fnmeta` — where it burns 60–100k `wire` a piece, calling `k2_apply_blueprint_patch` (or
+hunting for it) for forty-odd steps and never setting the field. Those are exactly the operations
+this fork exists to build: `unreal_set_variable_attributes`, `unreal_add_local_variable` and
+`unreal_set_function_category` are each a named tool that resolves in one or two calls, where the
+fork's single `patch` operation hides the same capability behind a schema a model does not reach for.
+The lesson is the opposite of "the fork cannot do the work" — it can, and its model still cannot find
+the door.
 
-The one task the fork does better is `comment`: it passes it 3/3 while ours passes 0/3 in the suite.
-Run alone, ours passes 2 of 3, so it is a planning-variance weak spot rather than a broken surface —
-the traced runs reach `unreal_organize_graph add_comment_box` and the box is added, and the failing
-ones simply spend the budget on `review_layout` and `auto_layout_graph` first. It is the task to
-watch, not a defect the comparison found.
+`comment` — the one task the fork used to win 3/3 against our 0/3 — is now fixed, and ours passes it
+every run above. The cause was not the comment surface but discovery: a model reaches for multi-word
+`match` phrases ("read blueprint graph", "review layout") and the substring filter answered every one
+with "No tool name matched" — a dead end that cost a call and taught nothing. `match` now answers such
+a phrase by the tools that carry its words, and orders any hit list by the same relevance, so
+`match "comment"` leads with `unreal_organize_graph` (the tool that *adds* a box) instead of reaching
+it third behind two layout tools. Six runs of `comment` alone: **6/6**, against ~2/6 before.
 
 ### Fixing the same four lines twice is how they got wrong in the first place
 

@@ -7375,6 +7375,51 @@ register(
 
     const off = [...new Set(rows.filter((r) => !r.on).map((r) => r.group))].sort();
 
+    // `compact` relevance, used both to ORDER a hit list and to ANSWER a phrase the substring filter
+    // above could not. A word in the tool's NAME or in the first line of its summary is the tool's
+    // subject; the same word buried in a later paragraph is usually incidental. Counting those an
+    // extra time is what puts `unreal_read_blueprint_summary` above `unreal_project_health` for
+    // "read blueprint graph", and `unreal_organize_graph` ("Comment boxes and node comments...")
+    // above `unreal_auto_layout_graph` for "comment graph node", where each merely contains the words
+    // somewhere. Single words keep working - a plain "comment" now leads with the tool that adds one.
+    const compactWords = needle.split(/\s+/).filter((w) => w.length > 1);
+    const relevance = (name: string, summary: string): number => {
+      if (compactWords.length === 0) return 0;
+      const summaryLower = summary.toLowerCase();
+      const leading = summaryLower.split("\n")[0];
+      const nameLower = name.toLowerCase();
+      return compactWords.reduce(
+        (score, w) =>
+          score +
+          (summaryLower.includes(w) ? 1 : 0) +
+          (leading.includes(w) ? 1 : 0) +
+          (nameLower.includes(w) ? 1 : 0) +
+          // A tool whose summary OPENS with the word is answering it, not mentioning it.
+          (leading.startsWith(w) ? 1 : 0),
+        0
+      );
+    };
+
+    // A multi-word query is the model's ordinary instinct - "read blueprint graph", "node position
+    // bounds", "review layout" - and the substring filter above answers every one of them with
+    // "No tool name matched". That is a dead end: it costs a call and names nothing, so the model
+    // guesses another phrase and pays again. In a traced comment-box session more than half the calls
+    // were exactly this, and the session lost its step budget on them. Answer such a phrase by words.
+    if (GATEWAY_ONLY && rows.length === 0 && compactWords.length > 1) {
+      const scored = [...toolCatalog.entries()]
+        .map(([name, meta]) => ({ name, summary: meta.summary, score: relevance(name, meta.summary) }))
+        .filter((entry) => entry.score > 0)
+        .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+      if (scored.length > 0) {
+        return jsonResult({
+          matches: scored.slice(0, 12).map((entry) => [entry.name, entry.summary.split("\n")[0].trim()]),
+          total: scored.length,
+          note: "No single phrase matched; these carry the words you used.",
+          next: `Run one: unreal_call_tool({ tool: "<name>", args }); its exact arguments: unreal_call_tool({ schema: "<name>" }).`,
+        });
+      }
+    }
+
     // Nothing matched is not the same as everything matched being ready.
     //
     // The old reply to a search that found nothing was
@@ -7531,8 +7576,18 @@ register(
     // paragraph that was never meant to ride along here.
     if (GATEWAY_ONLY) {
       const MATCH_LIMIT = 12;
+      // Lead with the best carrier of the query, not the alphabet. A plain "comment" used to open
+      // with `unreal_auto_layout_graph` and reach the tool that adds a comment box third; the same
+      // relevance used to answer a phrase orders this list too.
+      const ordered =
+        compactWords.length > 0
+          ? [...rows].sort(
+              (a, b) =>
+                relevance(b.name, b.summary) - relevance(a.name, a.summary) || a.name.localeCompare(b.name)
+            )
+          : rows;
       return jsonResult({
-        matches: rows.slice(0, MATCH_LIMIT).map((r) => [r.name, r.summary.split("\n")[0].trim()]),
+        matches: ordered.slice(0, MATCH_LIMIT).map((r) => [r.name, r.summary.split("\n")[0].trim()]),
         total: rows.length,
         next: `Run one: unreal_call_tool({ tool: "<name>", args }); its exact arguments: unreal_call_tool({ schema: "<name>" }).`,
       });
