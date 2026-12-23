@@ -71,6 +71,9 @@ export interface DslNode extends FlowNode {
   id: string;
   type: string;
   title?: string;
+  ghost?: boolean;
+  functionName?: string;
+  functionOwner?: string;
   connectedPins?: DslPin[];
   /**
    * Literals on unwired input pins, as the bridge sends them: `{ pinName: value }`, present only
@@ -117,6 +120,11 @@ const NOISE_PINS = /^(execute|exec|then|in|out|__worldcontext)$/i;
 function shortTitle(node: DslNode): string {
   const raw = (node.title ?? node.type ?? "Node").split("\n")[0].trim();
   return raw.length > 0 ? raw : node.type;
+}
+
+function functionSymbol(node: DslNode): string {
+  const name = node.functionName ?? shortTitle(node);
+  return symbol(node.functionOwner ? `${node.functionOwner}:${name}` : name);
 }
 
 /**
@@ -311,10 +319,7 @@ function pureExpression(node: DslNode, _outPin: string, ctx: Ctx): string {
   if (node.type === "K2Node_Self") return "self";
 
   const args = argumentList(node, ctx);
-  if (node.type === "K2Node_CallFunction" || node.type === "K2Node_CallArrayFunction") {
-    return args.length > 0 ? `(${symbol(title)} ${args.join(" ")})` : `(${symbol(title)})`;
-  }
-  return args.length > 0 ? `(${symbol(title)} ${args.join(" ")})` : `(${symbol(title)})`;
+  return `(${functionSymbol(node)}${args.length ? " " + args.join(" ") : ""})`;
 }
 
 /**
@@ -400,11 +405,14 @@ function walk(node: DslNode | undefined, ctx: Ctx, depth: number, visited: Set<s
     // --- Branch: the one node worth rendering as real syntax. --------------------------------
     if (current.type === "K2Node_IfThenElse") {
       const condPin = (current.connectedPins ?? []).find((p) => p.direction === "in" && /^condition$/i.test(p.pin));
-      const cond = condPin ? (expression(condPin, ctx) ?? "?") : "?";
+      const defaultCondition = current.values?.Condition;
+      const cond = (condPin ? expression(condPin, ctx) : undefined)
+        ?? (defaultCondition !== undefined ? literal(defaultCondition, "boolean") : undefined);
+      if (cond === undefined) ctx.warnings.push(`Missing condition on ${current.id}.`);
       const thenBranch = outputs.find((o) => /^then$/i.test(o.pin));
       const elseBranch = outputs.find((o) => /^else$/i.test(o.pin));
 
-      lines.push(`${indent(depth)}(if ${cond}`);
+      lines.push(`${indent(depth)}(if ${cond ?? "?"}`);
       for (const t of thenBranch?.targets ?? []) lines.push(...walk(t, ctx, depth + 1, new Set(visited)));
       if (elseBranch && elseBranch.targets.length > 0) {
         lines.push(`${indent(depth + 1)}(else`);
@@ -439,7 +447,7 @@ function walk(node: DslNode | undefined, ctx: Ctx, depth: number, visited: Set<s
       head = `(cast ${castTarget(title)}${args.length ? " " + args.join(" ") : ""})`;
     } else {
       const args = argumentList(current, ctx);
-      head = `(call ${symbol(title)}${args.length ? " " + args.join(" ") : ""})`;
+      head = `(call ${functionSymbol(current)}${args.length ? " " + args.join(" ") : ""})`;
     }
 
     // A node whose output is read later has to be named, or the reference has nothing to point at.
@@ -507,8 +515,9 @@ const ENTRY_TYPES = new Set([
  * structurally correct but arguments are missing, and that is reported rather than hidden.
  */
 export function decompileGraph(graph: DslGraph, options: { maxSteps?: number } = {}): DecompiledGraph {
+  const active = (graph.nodes ?? []).filter((node) => !node.ghost);
   const byId = new Map<string, DslNode>();
-  for (const node of graph.nodes ?? []) byId.set(node.id, node);
+  for (const node of active) byId.set(node.id, node);
 
   const ctx: Ctx = {
     byId,
@@ -521,7 +530,7 @@ export function decompileGraph(graph: DslGraph, options: { maxSteps?: number } =
     budget: { steps: options.maxSteps ?? 400 },
   };
 
-  const entries = (graph.nodes ?? []).filter((n) => {
+  const entries = active.filter((n) => {
     if (ENTRY_TYPES.has(n.type)) return true;
     if (isKnot(n)) return false;
     // A node with exec out and nothing wired into its exec in is also an entry: that is what a
@@ -545,13 +554,14 @@ export function decompileGraph(graph: DslGraph, options: { maxSteps?: number } =
       outs.length > 1
         ? outs.flatMap((o) => [`  (:${symbol(o.pin)}`, ...chainsFrom(o.targets, ctx, 2, new Set()), "  )"])
         : outs.flatMap((o) => chainsFrom(o.targets, ctx, 1, new Set()));
-    blocks.push(`(${keyword} ${symbol(title)}\n${body.length > 0 ? body.join("\n") : "  ; nothing wired"})`);
+    const header = `(${keyword} ${symbol(title)}`;
+    blocks.push(body.length ? `${header}\n${body.join("\n")})` : `${header})`);
   }
 
-  const nonKnot = (graph.nodes ?? []).filter((n) => !isKnot(n));
+  const nonKnot = active.filter((n) => !isKnot(n));
   const orphaned = nonKnot.filter((n) => !ctx.reached.has(n.id)).length;
 
-  const anyLiterals = (graph.nodes ?? []).some(
+  const anyLiterals = active.some(
     (n) => Object.keys(n.values ?? {}).length > 0 || (n.connectedPins ?? []).some((p) => p.value !== undefined)
   );
   if (!anyLiterals && nonKnot.length > 0) {

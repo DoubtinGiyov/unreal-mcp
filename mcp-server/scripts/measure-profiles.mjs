@@ -40,6 +40,21 @@ const NEWLINE = String.fromCharCode(10);
 // rather than trust the number.
 export const PROFILES = [
   {
+    name: "compact",
+    // The one-gateway profile: a single tool stands, everything is reached through it, and nothing is
+    // ever switched on - so the tool list never changes and the prompt cache is never invalidated by
+    // a call. Its ceiling is the tightest here on purpose: a second standing tool means the profile
+    // has stopped being what it claims to be, and the saving it exists for is gone.
+    //
+    // ~190 for the one tool definition and ~80 for the standing text: under 3% of an 8k model's
+    // window, against `full`'s ~53k which no small model can hold at all. The trade is one discovery
+    // call instead of a large standing block; measure-task-cost.mjs prices that trade on a whole task
+    // rather than asserting it. 300 leaves room for a trim's worth of drift and no more - a second
+    // standing tool or a paragraph of prose belongs in another profile.
+    ceilingTokens: 300,
+    why: "one gateway tool; the profile for a model that can hold almost nothing before it works",
+  },
+  {
     name: "minimal",
     // The profile that exists for the 14B-at-8k case. Half its context on tool definitions is
     // already generous; more than that and there is no room left to work in.
@@ -162,7 +177,16 @@ export const PROFILES = [
     //
     // The per-tool average is the number that says whether this is bloat, and it did not meaningfully
     // move: 356.7 against the 420 PER_TOOL_CEILING, which is where it already was.
-    ceilingTokens: 13_290,
+    // Raised 13,260 -> 13,290 for the unified blueprint reader.
+    //
+    // Raised 13,290 -> 13,370 for the variable attributes on `unreal_scaffold_blueprint`'s
+    // variables: `category`, `replication`, and the access flags `private`, `instanceEditable`,
+    // `readOnly`, `exposeOnSpawn`, `exposeToCinematics`, so a one-call build produces a variable
+    // that is finished rather than one the caller must come back to with
+    // `unreal_set_variable_attributes`. Measured at 79 tokens standing here. It buys a removed
+    // round trip per non-default variable on the profile whose whole premise is that a weak model
+    // cannot hold a multi-call plan - which is the one kind of raise this guard exists to allow.
+    ceilingTokens: 13_370,
     why: "exposes the same surface as lazy, which a small model must hold before it can work",
   },
   {
@@ -215,7 +239,9 @@ export const PROFILES = [
     // line is the shortest sentence that still says what the tool is for; the alternative was to
     // keep cutting words until a real route reads like a telegram.
     // Raised 13,550 -> 13,600 for the graph DSL; the argument is written out under `core` above.
-    ceilingTokens: 13_600,
+    // Raised 13,600 -> 13,680 for the variable attributes on `unreal_scaffold_blueprint`; the
+    // argument is written out under `core` above. Measured at 79 tokens standing here.
+    ceilingTokens: 13_680,
     why: "the recommended default; the local-model benchmark result is measured with this",
   },
   {
@@ -358,12 +384,26 @@ async function measure(profile) {
     //
     // `search` deliberately drops GROUND TRUTH from its standing text - 284 tokens a turn about
     // calls it cannot yet make - and gets it from the enable_tools reply instead, once, when an
-    // authoring tool switches on. That is a saving only while the reply still carries it. Delete
-    // the delivery and nothing else here would notice: the profile would simply get 284 tokens
-    // cheaper and quietly stop teaching the pin names, which is the most expensive kind of win.
+    // authoring tool switches on. `compact` drops it too, and has no unreal_enable_tools at all: it
+    // is delivered by unreal_call_tool on the first authoring call instead, on failure as well as
+    // success. That is a saving only while the delivery still carries it. Delete it and nothing else
+    // here would notice: the profile would simply get cheaper and quietly stop teaching the pin
+    // names, which is the most expensive kind of win.
+    //
+    // So both routes are probed. The call_tool probe uses build_graph, an authoring tool, with no
+    // bridge behind it - the reply is an error, and the pin names ride on the error deliberately.
+    const callReply = await server
+      .request("tools/call", {
+        name: "unreal_call_tool",
+        arguments: { tool: "unreal_build_graph", args: {} },
+      })
+      .catch(() => {});
+    const replyText = (reply) =>
+      ((reply?.result ?? reply)?.content ?? []).map((c) => c?.text ?? "").join("\n");
     const groundTruthReachable =
       (server.instructions ?? "").includes("GROUND TRUTH") ||
-      ((enableReply?.result ?? enableReply)?.content?.[0]?.text ?? "").includes("The target pin is");
+      replyText(enableReply).includes("The target pin is") ||
+      replyText(callReply).includes("The target pin is");
 
 
     // Prompts count too. unreal_handbook, unreal_recipes and unreal_workflow are named in the

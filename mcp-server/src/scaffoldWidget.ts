@@ -92,7 +92,7 @@ export async function scaffoldWidget(
         try {
           await bridge.send("set_widget_property", {
             path: objectPath,
-            widgetName: widget.name,
+            widget: widget.name,
             property,
             value,
           });

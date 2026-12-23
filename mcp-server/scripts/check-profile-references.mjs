@@ -87,7 +87,7 @@ const ALLOWED = {
 // call_tool invisible, which silently turned a real allowance into a "stale" one and asked for it to
 // be deleted. The guard caught that itself, one run after being pointed at the server.
 const everyTool = new Set(
-  (await Promise.all(["full", "search", "lazy", "core", "minimal"].map(toolsOn))).flat().map((t) => t.name)
+  (await Promise.all(["compact", "full", "search", "lazy", "core", "minimal"].map(toolsOn))).flat().map((t) => t.name)
 );
 
 const PROFILES = {

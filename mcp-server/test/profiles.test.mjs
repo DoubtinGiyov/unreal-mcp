@@ -287,9 +287,13 @@ test("--print-config emits a usable client config with absolute paths", async ()
   // exactly that: a truthy check passed happily for years while the printed config handed every
   // frontier client "lazy", a profile measured and chosen for small local models. The value here is
   // a decision about who the default install is for, and it should not be changeable by accident.
+  //
+  // It is "compact" now: one gateway tool, ~270 standing tokens against `search`'s ~2.5k and
+  // `full`'s ~53.8k. The default install is the cheapest thing to hold that can still reach every
+  // tool. Turning this back into `search` is a decision, not a typo fix.
   assert.equal(
     server.env.UNREAL_MCP_PROFILE,
-    "search",
+    "compact",
     "the printed config is what Claude Desktop, Claude Code and Cursor users actually run"
   );
 
@@ -321,7 +325,7 @@ test("--print-config emits the shape each client actually takes", async () => {
   assert.equal(json.mcpServers, undefined, "add-json takes the server object, not a config file");
   assert.ok(json.command, "the server object needs a command");
   assert.ok(Array.isArray(json.args) && json.args.length > 0, "and the path to this server");
-  assert.equal(json.env?.UNREAL_MCP_PROFILE, "search", "and the cheap profile, which is the point of emitting it");
+  assert.equal(json.env?.UNREAL_MCP_PROFILE, "compact", "and the cheapest profile that still reaches everything");
   assert.match(out, /claude mcp add-json/);
 });
 
@@ -576,4 +580,74 @@ test("the bridge resolves the C++ spelling too, so the shim can eventually go", 
     body.indexOf('Prefixes[] = { TEXT("")') < body.indexOf("ClassName.Mid(1)"),
     "the exact name must be tried before any stripping"
   );
+});
+
+test("the compact profile stands one gateway tool and nothing else", async () => {
+  // The whole premise of `compact`: tools/list is a single definition, so the standing block is
+  // under 300 tokens against `full`'s ~53.8k. A second advertised tool means the profile has
+  // stopped being what it claims to be, so this asserts the exact list rather than a length.
+  const names = toolsFrom(await callServer("compact", [listRequest(2)]), 2);
+  assert.deepEqual(names, ["unreal_call_tool"]);
+});
+
+test("the compact gateway runs, finds and describes through that one tool", async () => {
+  const messages = await callServer("compact", [
+    { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "unreal_call_tool", arguments: { match: "widget" } } },
+    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "unreal_call_tool", arguments: { schema: "unreal_save_asset" } } },
+  ]);
+  const textOf = (id) => {
+    const msg = messages.find((m) => m.id === id);
+    assert.ok(msg?.result, `no tools/call result for id ${id}`);
+    return (msg.result.content ?? []).map((c) => c.text ?? "").join("\n");
+  };
+  // `match` and `schema` are the discovery half that would otherwise be unreachable on a profile
+  // with no unreal_list_tools. Both delegate to list_tools' own handler, so this also proves the
+  // delegation wires up rather than 404s.
+  assert.equal(messages.find((m) => m.id === 2)?.result?.isError ?? false, false, "match must not error");
+  assert.match(textOf(2), /unreal_scaffold_widget/, "match returns a real widget tool");
+  assert.equal(messages.find((m) => m.id === 3)?.result?.isError ?? false, false, "schema must not error");
+  assert.match(textOf(3), /unreal_save_asset/, "schema returns the named tool's arguments");
+});
+
+test("the compact gateway refuses a nameless call and points an unknown tool at discovery", async () => {
+  const messages = await callServer("compact", [
+    { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "unreal_call_tool", arguments: {} } },
+    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "unreal_call_tool", arguments: { tool: "unreal_nope" } } },
+  ]);
+  const textOf = (id) =>
+    (messages.find((m) => m.id === id)?.result?.content ?? []).map((c) => c.text ?? "").join("\n");
+  assert.equal(messages.find((m) => m.id === 2)?.result?.isError, true, "no tool and no match is a bad call");
+  assert.match(textOf(2), /bad_param/);
+  // The unknown-tool error must name a route that EXISTS on this profile. It used to say "Call
+  // unreal_list_tools", which compact does not have - a model would follow it into a dead end.
+  assert.equal(messages.find((m) => m.id === 3)?.result?.isError, true);
+  assert.match(textOf(3), /unknown_tool/);
+  assert.match(textOf(3), /match/, "and it steers to the gateway's own discovery, not list_tools");
+  assert.doesNotMatch(textOf(3), /unreal_list_tools/, "which this profile does not carry");
+});
+
+test("compact discovery replies never name a tool the profile does not carry", async () => {
+  // The bug this guards was found by driving a real model against a live editor: `match` and `schema`
+  // are the SAME handler as unreal_list_tools, so their guidance text said "call unreal_list_tools"
+  // and "switch them on with unreal_enable_tools" - neither of which `compact` advertises. The model
+  // followed it into a dead end and spent about six calls guessing names. Every reply that offers a
+  // next step must point at the gateway that actually exists here.
+  const messages = await callServer("compact", [
+    { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "unreal_call_tool", arguments: { match: "data table" } } },
+    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "unreal_call_tool", arguments: { match: "qqqxyzz" } } },
+    { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "unreal_call_tool", arguments: { schema: "unreal_nope" } } },
+  ]);
+  const textOf = (id) =>
+    (messages.find((m) => m.id === id)?.result?.content ?? []).map((c) => c.text ?? "").join("\n");
+  const forked = ["unreal_list_tools", "unreal_enable_tools"];
+  for (const id of [2, 3, 4]) {
+    const text = textOf(id);
+    assert.ok(text.length > 0, `reply ${id} must not be empty`);
+    for (const name of forked) {
+      assert.doesNotMatch(text, new RegExp(name), `reply ${id} must not name ${name}`);
+    }
+    assert.match(text, /unreal_call_tool/, `reply ${id} must point at the one gateway it carries`);
+  }
+  // The unknown-schema note specifically has to route through the gateway's own `match`.
+  assert.match(textOf(4), /unreal_call_tool with `match`/);
 });

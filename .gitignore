@@ -24,6 +24,9 @@ Thumbs.db
 # Scratch
 *.tmp
 
+# throwaway editor project built by scripts/New-TestProject.ps1
+.build/
+
 
 # crash-sweep resume state (per-machine, regenerated on every run)
 mcp-server/.fuzz/

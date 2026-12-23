@@ -231,11 +231,12 @@ table cannot quietly go stale the way the standing instructions did.
 <!-- costs:begin -->
 | profile | standing tokens | what it is |
 |---|---:|---|
+| `compact` | 269 | one gateway tool; run, find and describe everything through it |
 | `search` | 2535 | five tools; hand it a sentence or a preset name |
-| `minimal` | 4260 | ten tools, fixed, for a small local model |
-| `core` | 13282 | the authoring spine |
-| `lazy` | 13589 | `core` plus deferred groups |
-| `full` | 53737 | everything, for a model that can afford it |
+| `minimal` | 4339 | ten tools, fixed, for a small local model |
+| `core` | 13361 | the authoring spine |
+| `lazy` | 13668 | `core` plus deferred groups |
+| `full` | 53816 | everything, for a model that can afford it |
 <!-- costs:end -->
 
 The three flagship journeys — a bug, a feature and a change, each run from the sentence a person
@@ -2185,14 +2186,17 @@ The stronger answer to "did I actually finish" is not a longer build response, i
 `unreal_verify_feature`, which costs nothing until the moment it is asked and checks every asset
 rather than the one just built.
 
-`--print-config` reads `DEFAULT_MODE` rather than a literal, so if that judgement changes the
-printed config changes with it. The profile line above did **not** do that, and said `lazy` while
-the in-process default was `full` for months with nothing noticing.
+`--print-config` prints the profile the server is actually running under (it reads `PROFILE`, not a
+literal) and reads `DEFAULT_MODE` for the mode, so if either judgement changes the printed config
+changes with it. The profile line did **not** do that once, and said `lazy` while the in-process
+default was `full` for months with nothing noticing.
 
 `unreal_doctor` reports the active mode and what it means, since it changes what every call costs.
 
-Combine with `UNREAL_MCP_PROFILE=search` for the cheapest useful setup: four tools standing
-(~2.3k tokens standing instead of ~30.1k) and ~110-token build responses.
+The default is `compact`: one gateway tool, ~270 standing tokens, and every other tool is reached
+through it rather than listed. That is the cheapest thing to hold that can still reach everything. If
+you would rather pay for a short fixed list, `search` stands five tools at ~2.5k and hands the rest
+back on request; `UNREAL_MCP_PROFILE` overrides either way.
 
 ### Tool profiles: paying only for what you use
 
@@ -2209,11 +2213,12 @@ problem.**
 
 | `UNREAL_MCP_PROFILE` | Standing cost | Reaches | Meant for |
 | --- | --- | --- | --- |
-| `search` | **4 tools, ~2.3k tokens** | everything, on request | frontier models — what `--print-config` emits |
-| `full` (in-process default) | 89 tools, ~30.1k tokens | everything, immediately | when you want no indirection at all |
-| `lazy` | 32 tools, ~12.4k tokens | everything, on request | mid-size models |
-| `core` | 32 tools, ~12.4k tokens | only those, permanently | clients that ignore `tools/list_changed` |
-| `minimal` | 11 tools, ~4.8k tokens | only those, permanently | small local models |
+| `compact` | **1 tool, ~270 tokens** | everything, through one gateway call | the smallest models — run, find and describe all on one tool |
+| `search` | **5 tools, ~2.5k tokens** | everything, on request | frontier models — what `--print-config` emits |
+| `full` (in-process default) | 155 tools, ~53.8k tokens | everything, immediately | when you want no indirection at all |
+| `lazy` | 33 tools, ~13.7k tokens | everything, on request | mid-size models |
+| `core` | 32 tools, ~13.4k tokens | only those, permanently | clients that ignore `tools/list_changed` |
+| `minimal` | 10 tools, ~4.3k tokens | only those, permanently | small local models |
 
 Those figures are measured by `npm run check:profiles`, which runs in the normal test suite and
 fails if a profile grows past the ceiling its intended model can hold.
@@ -7486,6 +7491,7 @@ anybody noticed.
 - [Two reads measured and left alone](#two-reads-measured-and-left-alone)
 - [Six trial steps that had never run](#six-trial-steps-that-had-never-run)
 - [What a whole task costs, and where dispatch stops paying](#what-a-whole-task-costs-and-where-dispatch-stops-paying)
+- [What a real agent actually spends: `trial:agent-tasks`](#what-a-real-agent-actually-spends-trialagent-tasks)
 - [Fixing the same four lines twice is how they got wrong in the first place](#fixing-the-same-four-lines-twice-is-how-they-got-wrong-in-the-first-place)
 - [What the replication trial was always meant to print](#what-the-replication-trial-was-always-meant-to-print)
 - [Running all of them, which nobody had done at once](#running-all-of-them-which-nobody-had-done-at-once)
@@ -8373,6 +8379,36 @@ Worth stating plainly, because it is easy to overstate in the other direction: t
 before the system prompt and the messages, so with prompt caching it is paid at full price **once**
 and read cheaply afterwards. It is not re-charged per turn. What re-charges it is *changing* the tool
 list, which is the whole reason `unreal_call_tool` exists and `unreal_enable_tools` is expensive.
+
+### What a real agent actually spends: `trial:agent-tasks`
+
+`measure-task-cost` prices a *scripted* path — the ideal sequence of calls written out in advance. A
+real model does not walk that path: it discovers tools, reads a schema it did not need, backtracks
+after a refusal, sometimes asks. `npm run trial:agent-tasks` measures that instead. It drives a real
+model through the running MCP server against a live editor, on ordinary editing tasks, and checks
+every outcome against the project (through the bridge directly, never through the server under test,
+so a server that flatters itself cannot flatter the verdict).
+
+The scenarios are deliberately not all "create something", because creating from nothing is the easy
+half and not the half people have:
+
+| task | what it does |
+|---|---|
+| `create` | make a Blueprint, add a typed variable, compile, save |
+| `extend` | add to a Blueprint that already works, and check the old variable and its wired handler survived |
+| `rename` | rename an existing variable and confirm the graph node reading it was rebound |
+| `comment` | label an existing graph with a comment box without touching its logic |
+| `pin` | retarget one literal on an existing wire without rebuilding the graph |
+
+Because `--server` points at any server speaking this bridge protocol, the same task can be run
+through a fork and the two compared against the SAME editor — `--compare <other-dist-index.js>`. The
+`--profile` flag chooses the standing block under test, so the same suite answers "does `compact`
+make the work dearer than `full`" with numbers from a real model rather than an estimate.
+
+It reports, per target and per task, the pass/fail with the reason, the tool calls made, and two
+token figures: `wire` (what a client actually sends each turn, summed — the honest input cost before
+caching) and the provider's own `prompt_tokens`. It needs an OpenAI-compatible endpoint, from
+`UNREAL_MCP_AGENT_URL`/`_KEY`/`_MODEL` or the provider section of `~/.config/opencode/opencode.json`.
 
 ### Fixing the same four lines twice is how they got wrong in the first place
 
@@ -10943,8 +10979,9 @@ refused the change until the guide did too. Eighteen tokens of standing text; `l
 ### Measuring the plain-text path instead of reading it
 
 The premise of this project is that you describe a bug in a sentence and the model finds it. On the
-`search` profile — the one `--print-config` emits — that sentence goes to `unreal_list_tools({match})`,
-so tool discovery *is* the product. Nine real sentences, measured through the wire:
+`search` profile — what `--print-config` emitted when this was measured — that sentence goes to
+`unreal_list_tools({match})`, so tool discovery *is* the product. Nine real sentences, measured
+through the wire:
 
 | what a person types | where it lands |
 |---|---|
@@ -11401,8 +11438,8 @@ started, so the new tool cost no ceiling at all.
 
 ### 42% of every discovery reply was the same paragraph again
 
-The `search` profile is what `--print-config` emits, so most sessions discover tools by calling
-`unreal_list_tools({match})`. Measured over four such calls:
+The `search` profile was what `--print-config` emitted when this was measured, so sessions discovered
+tools by calling `unreal_list_tools({match})`. Measured over four such calls:
 
 ```
 2,008 tokens of replies
