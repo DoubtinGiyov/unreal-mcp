@@ -231,12 +231,12 @@ table cannot quietly go stale the way the standing instructions did.
 <!-- costs:begin -->
 | profile | standing tokens | what it is |
 |---|---:|---|
-| `compact` | 269 | one gateway tool; run, find and describe everything through it |
+| `compact` | 259 | one gateway tool; run, find and describe everything through it |
 | `search` | 2535 | five tools; hand it a sentence or a preset name |
 | `minimal` | 4339 | ten tools, fixed, for a small local model |
 | `core` | 13361 | the authoring spine |
 | `lazy` | 13668 | `core` plus deferred groups |
-| `full` | 53816 | everything, for a model that can afford it |
+| `full` | 53826 | everything, for a model that can afford it |
 <!-- costs:end -->
 
 The three flagship journeys — a bug, a feature and a change, each run from the sentence a person
@@ -7492,6 +7492,7 @@ anybody noticed.
 - [Six trial steps that had never run](#six-trial-steps-that-had-never-run)
 - [What a whole task costs, and where dispatch stops paying](#what-a-whole-task-costs-and-where-dispatch-stops-paying)
 - [What a real agent actually spends: `trial:agent-tasks`](#what-a-real-agent-actually-spends-trialagent-tasks)
+- [A compact session's cost is discovery, and discovery had the fork's shape all along](#a-compact-sessions-cost-is-discovery-and-discovery-had-the-forks-shape-all-along)
 - [Fixing the same four lines twice is how they got wrong in the first place](#fixing-the-same-four-lines-twice-is-how-they-got-wrong-in-the-first-place)
 - [What the replication trial was always meant to print](#what-the-replication-trial-was-always-meant-to-print)
 - [Running all of them, which nobody had done at once](#running-all-of-them-which-nobody-had-done-at-once)
@@ -8409,6 +8410,61 @@ It reports, per target and per task, the pass/fail with the reason, the tool cal
 token figures: `wire` (what a client actually sends each turn, summed — the honest input cost before
 caching) and the provider's own `prompt_tokens`. It needs an OpenAI-compatible endpoint, from
 `UNREAL_MCP_AGENT_URL`/`_KEY`/`_MODEL` or the provider section of `~/.config/opencode/opencode.json`.
+
+### A compact session's cost is discovery, and discovery had the fork's shape all along
+
+Driving the two servers head-to-head showed ours reliably dearer on the **discovery-heavy** tasks — a
+comment box, one pin literal — while the standing block was within ~20 tokens of the fork's. The
+standing block was never the problem; the replies were. Two defects, both only on `compact`:
+
+1. **The discovery replies were `unreal_list_tools`' own.** `match` and `schema` delegate to that
+   handler, so they carried its whole envelope — `matched`, `of`, per-row `group`/`on`,
+   `groupsNotYetOn`, and a two-sentence `next` — on every call, and `match` was uncapped. Measured on
+   the same live catalogue, `match "variable"` cost 4,468 characters against the fork's 1,818;
+   `schema "unreal_build_graph"` 3,118 against 2,231. On a gateway profile none of that envelope is
+   information: one tool is listed, nothing is switched on, and the `next` restated the standing text.
+2. **No way to start the common jobs without a discovery hop.** The fork's `k2_call` names its
+   operations in the standing text and takes them short (`op:"read"`, `"build"`, `"save"`). Ours took
+   only the exact tool name, so every task opened with `match` and then `schema`.
+
+Both are fixed the way the fork already does them, and `search`/`lazy`/`full` stay byte-for-byte
+(`GATEWAY_ONLY` guards every branch):
+
+- `match` returns a capped tuple list — `{matches: [[name, summary]], total}` — with each summary cut
+  to its first line, which is what "the first sentence of the description" was always meant to be.
+- `schema` returns `{tools: {name: parameters}}` and nothing else.
+- the gateway takes **short names** — `read`, `build`, `save`, `compile`, `bp`, `fn`, `var`, `set`,
+  `comment` — listed in the standing text and resolved before any lookup (`COMPACT_TOOL_ALIASES`); a
+  short name works in `schema` too.
+
+Same live catalogue, before and after:
+
+| discovery call | before | after | fork |
+|---|---:|---:|---:|
+| `match "comment box"` | 1,424 | 800 | 1,088 |
+| `match "variable"` | 4,468 | 2,145 | 1,818 |
+| `match "compile"` | 2,267 | 1,329 | 1,892 |
+| `schema` build graph | 3,118 | 2,847 | 2,231 |
+
+The standing block came **down**, not up — 269 → 259 tokens — because the leaner reply let the
+standing text drop its "nothing needs switching on" restatement. Two `test/profiles.test.mjs` cases
+hold the tuple shape, the cap, and that every advertised short name resolves.
+
+Head-to-head, one live editor and one model, all five tasks at ≤16 steps (before: 4 runs; after: 3):
+
+| run | ours: calls / wire | ours pass | fork: calls / wire | fork pass |
+|---|---:|---:|---:|---:|
+| before | 83.0 / 215,238 | 18/20 | 65.3 / 117,140 | 20/20 |
+| after | **63.3 / 129,356** | 14/15 | 65.3 / 124,118 | 15/15 |
+
+Ours was nearly twice the fork's `wire` before and is level with it after — on discovery-heavy tasks
+(`pin` was 30 calls, now 11–15) most of all. The fork's own runs range from 100k to 129k, so "level"
+is the honest reading rather than a win either way. The single `after` failure was the run BEFORE the
+`match "comment"` fix below; both runs with it were 5/5. The trace that drove that fix showed
+`match "comment"` not returning `unreal_organize_graph` — the only tool that ADDS a comment box —
+because `match` searches a tool's first description line and that tool's began "Graph-organization
+actions...". The model found it anyway, but every session pays for the miss; that line now leads with
+"Comment boxes and node comments...", so `match "comment"` returns it.
 
 ### Fixing the same four lines twice is how they got wrong in the first place
 
