@@ -8421,7 +8421,7 @@ caching) and the provider's own `prompt_tokens`. It needs an OpenAI-compatible e
 
 Driving the two servers head-to-head showed ours reliably dearer on the **discovery-heavy** tasks — a
 comment box, one pin literal — while the standing block was within ~20 tokens of the fork's. The
-standing block was never the problem; the replies were. Two defects, both only on `compact`:
+standing block was never the problem; the replies were. Three defects, all only on `compact`:
 
 1. **The discovery replies were `unreal_list_tools`' own.** `match` and `schema` delegate to that
    handler, so they carried its whole envelope — `matched`, `of`, per-row `group`/`on`,
@@ -8432,12 +8432,21 @@ standing block was never the problem; the replies were. Two defects, both only o
 2. **No way to start the common jobs without a discovery hop.** The fork's `k2_call` names its
    operations in the standing text and takes them short (`op:"read"`, `"build"`, `"save"`). Ours took
    only the exact tool name, so every task opened with `match` and then `schema`.
+3. **A phrase that missed literally was answered by ANY of its words.** No tool contains the string
+   "blueprint create", and the fallback filled the gap by returning every tool owning *one* of the
+   words — 54 of them, capped to 12, at 2,172 characters, where the fork answers the same query with
+   four rows at 693. That reply is paid on every discovery call of a create task, and on a real model
+   the `create` task was ~19% dearer than the fork. The fork's rule is the stricter one: the tools
+   that carry **all** the words.
 
-Both are fixed the way the fork already does them, and `search`/`lazy`/`full` stay byte-for-byte
+All are fixed the way the fork already does them, and `search`/`lazy`/`full` stay byte-for-byte
 (`GATEWAY_ONLY` guards every branch):
 
 - `match` returns a capped tuple list — `{matches: [[name, summary]], total}` — with each summary cut
   to its first line, which is what "the first sentence of the description" was always meant to be.
+- a multi-word `match` that misses literally is answered by its words, and only the **best-carrying**
+  rows are kept, so "blueprint create" returns the tools that hold both words rather than the tail
+  that holds one.
 - `schema` returns `{tools: {name: parameters}}` and nothing else.
 - the gateway takes **short names** — `read`, `build`, `save`, `compile`, `bp`, `fn`, `var`, `set`,
   `comment` — listed in the standing text and resolved before any lookup (`COMPACT_TOOL_ALIASES`); a
@@ -8450,11 +8459,12 @@ Same live catalogue, before and after:
 | `match "comment box"` | 1,424 | 800 | 1,088 |
 | `match "variable"` | 4,468 | 2,145 | 1,818 |
 | `match "compile"` | 2,267 | 1,329 | 1,892 |
+| `match "blueprint create"` | 2,172 | 621 | 693 |
 | `schema` build graph | 3,118 | 2,847 | 2,231 |
 
 The standing block came **down**, not up — 269 → 259 tokens — because the leaner reply let the
-standing text drop its "nothing needs switching on" restatement. Two `test/profiles.test.mjs` cases
-hold the tuple shape, the cap, and that every advertised short name resolves.
+standing text drop its "nothing needs switching on" restatement. Four `test/profiles.test.mjs` cases
+hold the tuple shape, the cap, the word ranking, and that every advertised short name resolves.
 
 Head-to-head, one live editor and one model, all five original tasks at ≤16 steps (before: 4 runs;
 after: 3):

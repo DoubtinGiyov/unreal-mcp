@@ -729,3 +729,20 @@ test("a compact match answers a plain phrase by its words, and leads with the to
   const comment = payload(3);
   assert.equal(comment.matches[0][0], "unreal_organize_graph", "the tool that ADDS a comment box leads `comment`");
 });
+
+test("a multi-word compact match keeps only the tools carrying all the words", async () => {
+  // Matching ANY word is far too broad. "blueprint create" then returned every tool that merely owns
+  // the word "blueprint" - 54 of them, capped to 12 - at 2,172 characters where the fork returns 4 at
+  // 693, and that fat reply was paid on every discovery call of a create task. The reply now keeps only
+  // the best-carrying rows: the tools that hold BOTH words, which is the fork's own rule.
+  const messages = await callServer("compact", [
+    { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "unreal_call_tool", arguments: { match: "blueprint create" } } },
+  ]);
+  const payload = JSON.parse(messages.find((m) => m.id === 2).result.content[0].text);
+
+  const names = payload.matches.map((m) => m[0]);
+  assert.ok(names.includes("unreal_create_blueprint"), "the tool the phrase is about is still returned");
+  assert.ok(names.every((n) => /create|blueprint/i.test(n)), `every row carries the words, got ${names.join(", ")}`);
+  assert.ok(names.length <= 6, `the reply is a handful of rows, not the 54-word tail, got ${names.length}`);
+  assert.equal(payload.note, undefined, "the explanation prose is standing knowledge, dropped to match the fork");
+});

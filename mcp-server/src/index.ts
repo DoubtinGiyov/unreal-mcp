@@ -7403,19 +7403,31 @@ register(
     // A multi-word query is the model's ordinary instinct - "read blueprint graph", "node position
     // bounds", "review layout" - and the substring filter above answers every one of them with
     // "No tool name matched". That is a dead end: it costs a call and names nothing, so the model
-    // guesses another phrase and pays again. In a traced comment-box session more than half the calls
-    // were exactly this, and the session lost its step budget on them. Answer such a phrase by words.
+    // guesses another phrase and pays again. Answer such a phrase by its words.
+    //
+    // Ranked by how many of the query's words a tool carries, and only the best-carrying rows are
+    // returned. Matching ANY one word is far too broad: "blueprint create" then returns every tool
+    // that merely owns the word "blueprint" - 54 of them, capped to 12 - at 2,172 characters, where
+    // the fork returns 4 at 693. The fork requires all the words, and that is what makes its
+    // discovery cheap; with the same rule this query leads with the four tools that carry both.
     if (GATEWAY_ONLY && rows.length === 0 && compactWords.length > 1) {
       const scored = [...toolCatalog.entries()]
-        .map(([name, meta]) => ({ name, summary: meta.summary, score: relevance(name, meta.summary) }))
-        .filter((entry) => entry.score > 0)
-        .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+        .map(([name, meta]) => {
+          const hay = `${name} ${meta.summary}`.toLowerCase();
+          return {
+            name,
+            summary: meta.summary,
+            score: relevance(name, meta.summary),
+            hits: compactWords.filter((w) => hay.includes(w)).length,
+          };
+        })
+        .filter((entry) => entry.hits > 0)
+        .sort((a, b) => b.hits - a.hits || b.score - a.score || a.name.localeCompare(b.name));
       if (scored.length > 0) {
+        const best = scored.filter((entry) => entry.hits === scored[0].hits);
         return jsonResult({
-          matches: scored.slice(0, 12).map((entry) => [entry.name, entry.summary.split("\n")[0].trim()]),
-          total: scored.length,
-          note: "No single phrase matched; these carry the words you used.",
-          next: `Run one: unreal_call_tool({ tool: "<name>", args }); its exact arguments: unreal_call_tool({ schema: "<name>" }).`,
+          matches: best.slice(0, 12).map((entry) => [entry.name, entry.summary.split("\n")[0].trim()]),
+          total: best.length,
         });
       }
     }
