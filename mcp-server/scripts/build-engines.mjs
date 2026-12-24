@@ -29,6 +29,8 @@ import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
+import { ensureEnabledByDefault } from "./pluginDescriptor.mjs";
+
 const here = dirname(fileURLToPath(import.meta.url));
 const CONFIG = join(here, "..", "build-targets.json");
 const PLUGIN_SOURCE = join(here, "..", "..", "UnrealMCPBridge", "Source");
@@ -51,11 +53,18 @@ const PLUGIN_SOURCE = join(here, "..", "..", "UnrealMCPBridge", "Source");
 const packageDir = (target) => join(tmpdir(), `mcp-plugin-${target.name}-${process.pid}`);
 
 /**
- * Copy a packaged plugin's binaries into the target project.
+ * Install a packaged plugin into the target project.
  *
- * Binaries only, deliberately. The source is already synced into the project by the step above, and
- * copying the packaged Source over it would replace files with BuildPlugin's own staged copies -
- * which are the same content today and are not guaranteed to be. What the editor loads is the DLL.
+ * The Binaries come from the package. The Source is already synced into the project by the step
+ * above, and copying the packaged Source over it would replace files with BuildPlugin's own staged
+ * copies - which are the same content today and are not guaranteed to be. What the editor loads is
+ * the DLL.
+ *
+ * The descriptor is the exception, and it is not optional. BuildPlugin strips "EnabledByDefault" from
+ * the packaged .uplugin, so a package installed as written lands disabled and the editor answers
+ * nothing until someone enables it per project - a step that then edits that project's .uproject. A
+ * plugin the editor silently does not load is not an install, so the descriptor at the install
+ * location is made to ask for EnabledByDefault.
  */
 function installPackagedPlugin(target) {
   const from = join(packageDir(target), "Binaries", "Win64");
@@ -63,7 +72,8 @@ function installPackagedPlugin(target) {
     throw new Error(`BuildPlugin reported success but wrote no binaries to ${from}`);
   }
   const projectDir = dirname(target.project);
-  const to = join(projectDir, "Plugins", "UnrealMCPBridge", "Binaries", "Win64");
+  const pluginDir = join(projectDir, "Plugins", "UnrealMCPBridge");
+  const to = join(pluginDir, "Binaries", "Win64");
   mkdirSync(to, { recursive: true });
   let copied = 0;
   for (const name of readdirSync(from)) {
@@ -75,6 +85,15 @@ function installPackagedPlugin(target) {
   if (copied === 0) {
     throw new Error(`nothing to copy from ${from}`);
   }
+
+  // A project that has never received the plugin has no descriptor to fix yet, so the packaged one
+  // (BuildPlugin's shape) is dropped in first and then corrected. A project that already has one
+  // keeps it; only the missing flag is added.
+  const descriptor = join(pluginDir, "UnrealMCPBridge.uplugin");
+  if (!existsSync(descriptor)) {
+    cpSync(join(packageDir(target), "UnrealMCPBridge.uplugin"), descriptor, { force: true });
+  }
+  ensureEnabledByDefault(descriptor);
 }
 
 /**
