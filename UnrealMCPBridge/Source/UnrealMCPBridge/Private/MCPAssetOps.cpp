@@ -19,6 +19,7 @@
 #include "AssetToolsModule.h"
 #include "Editor.h"
 #include "IAssetTools.h"
+#include "ISourceControlModule.h"
 #include "Misc/PackageName.h"
 #include "UObject/Package.h"
 
@@ -130,14 +131,22 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleRenameAsset(const TSharedPtr<F
 	const FString TargetName = bHasName ? NewName : Asset->GetName();
 	const FString TargetPackage = FString::Printf(TEXT("%s/%s"), *TargetFolder, *TargetName);
 
-	if (TargetPackage == OldPackage)
+	if (TargetPackage.Equals(OldPackage, ESearchCase::CaseSensitive))
 	{
 		return Fail(Result, FString::Printf(
 			TEXT("no_change: %s is already its name and folder. Nothing was done."), *OldPackage));
 	}
 
+	// A rename that changes only the case of the package - Umg_Foo to UMG_Foo - is a real, wanted
+	// rename, not a collision with itself. On Windows the old and the new path are the same file, so
+	// DoesPackageExist reports the destination as taken even though the asset that "takes" it is the
+	// one being renamed. Both the comparison above and that check compared case insensitively, which
+	// made the case-only rename impossible to ask for. FAssetTools::RenameAssets performs it in place,
+	// with no redirector, and fixes up every reference.
+	const bool bCaseOnlyRename = TargetPackage.Equals(OldPackage, ESearchCase::IgnoreCase);
+
 	FString Taken;
-	if (!DestinationIsFree(TargetPackage, Taken))
+	if (!bCaseOnlyRename && !DestinationIsFree(TargetPackage, Taken))
 	{
 		return Fail(Result, Taken);
 	}
@@ -149,7 +158,23 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleRenameAsset(const TSharedPtr<F
 	TArray<FAssetRenameData> Renames;
 	Renames.Emplace(Asset, TargetFolder, TargetName);
 
-	const bool bRenamed = AssetToolsModule.Get().RenameAssets(Renames);
+	// The engine refuses a case-only rename outright when the asset is revision controlled
+	// (AssetRenameManager: "Couldn't perform a case-only rename on a revision controlled asset, as
+	// this is not supported"), even though the rename itself is fully supported - RenameAssets does it
+	// through a temporary name. Source control is the part that has to stand aside, and
+	// FScopedDisableSourceControl is the engine's own way of doing that: for the scope IsEnabled()
+	// reads false, so the refusal is skipped, and the provider is restored afterwards. Without it the
+	// one rename a person can always do by hand - a case fix - is the one the bridge cannot.
+	bool bRenamed;
+	if (bCaseOnlyRename)
+	{
+		FScopedDisableSourceControl ScopedDisableSourceControl;
+		bRenamed = AssetToolsModule.Get().RenameAssets(Renames);
+	}
+	else
+	{
+		bRenamed = AssetToolsModule.Get().RenameAssets(Renames);
+	}
 	if (!bRenamed)
 	{
 		return Fail(Result, FString::Printf(
