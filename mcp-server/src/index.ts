@@ -3287,15 +3287,27 @@ register(
       "a C++ signature change leaves behind ('in use pin X no longer exists, please refresh node', 'break <unknown " +
       "struct>', missing-function-from-known-class). It does NOT fix genuinely-deleted classes (NULL parent class, " +
       "invalid cast target) which need a CoreRedirect or deletion instead. Recompiles by default and reports the " +
-      "before/after error count so you can see what cleared.",
+      "before/after error count so you can see what cleared. Set removeOrphanedPins to also delete the stale pins a " +
+      "rename leaves behind, which a plain refresh keeps (see that parameter).",
     inputSchema: {
       path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
       compile: z.boolean().optional().describe("Recompile after refreshing. Defaults to true."),
+      removeOrphanedPins: z
+        .boolean()
+        .optional()
+        .describe(
+          "Also delete the pins a node no longer declares (orphaned pins) when nothing is wired to them. " +
+            "Defaults to false. A refresh keeps these on purpose, because right after a rename the old pin may " +
+            "still hold a connection that has not been moved yet. Once the graph is rewired they are dead weight " +
+            "that keeps producing 'pin no longer exists' warnings nothing else clears, which is what this removes. " +
+            "Only unlinked orphans go: a linked one is left alone, since it is still holding wiring. Reports " +
+            "orphanedPinsRemoved in the result."
+        ),
     },
   },
-  async ({ path, compile }) => {
+  async ({ path, compile, removeOrphanedPins }) => {
     try {
-      const result = await bridge.send("refresh_blueprint", { path, compile });
+      const result = await bridge.send("refresh_blueprint", { path, compile, removeOrphanedPins });
       return jsonResult(result);
     } catch (err) {
       return errorResult(err);

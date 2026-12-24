@@ -5954,9 +5954,68 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleRefreshBlueprint(const TShared
 	Blueprint->Modify();
 	FBlueprintEditorUtils::RefreshAllNodes(Blueprint);
 
+	// Reconstructing a node reshapes its pins. Pins the node no longer declares are kept as
+	// orphaned pins on purpose (see UK2Node::OrphanedPinSaveMode): immediately after a rename the
+	// old pin may still be holding a connection somebody has not moved yet, so dropping it would
+	// lose wiring. That is the right default for the editor and the wrong end state for a repair.
+	// A Blueprint whose variables or function were renamed keeps compiling with warnings about pins
+	// the user cannot see, and no editor action clears them, so removing them is offered opt-in.
+	// Only unlinked orphans go: a linked one is still holding wiring, and this sweep must not
+	// silently delete it.
+	bool bRemoveOrphanedPins = false;
+	Params->TryGetBoolField(TEXT("removeOrphanedPins"), bRemoveOrphanedPins);
+	int32 OrphanedPinsRemoved = 0;
+	if (bRemoveOrphanedPins)
+	{
+		TArray<UEdGraph*> AllGraphs;
+		Blueprint->GetAllGraphs(AllGraphs);
+		for (UEdGraph* Graph : AllGraphs)
+		{
+			if (!Graph)
+			{
+				continue;
+			}
+			for (UEdGraphNode* Node : Graph->Nodes)
+			{
+				if (!Node)
+				{
+					continue;
+				}
+
+				// Collected before removing: RemovePin mutates Node->Pins, and iterating it while
+				// removing from it would skip pins.
+				TArray<UEdGraphPin*> PinsToRemove;
+				for (UEdGraphPin* Pin : Node->Pins)
+				{
+					if (Pin && Pin->bOrphanedPin && Pin->LinkedTo.Num() == 0)
+					{
+						PinsToRemove.Add(Pin);
+					}
+				}
+				if (PinsToRemove.Num() == 0)
+				{
+					continue;
+				}
+
+				// RemovePin calls Modify() itself and marks the pin garbage; the transaction opened
+				// above is what makes the whole sweep a single undoable step.
+				for (UEdGraphPin* Pin : PinsToRemove)
+				{
+					Node->RemovePin(Pin);
+					OrphanedPinsRemoved += 1;
+				}
+				FBlueprintEditorUtils::MarkBlueprintAsModified(Blueprint);
+			}
+		}
+	}
+
 	TSharedRef<FJsonObject> Result = MakeShared<FJsonObject>();
 	Result->SetStringField(TEXT("path"), Blueprint->GetPathName());
 	Result->SetBoolField(TEXT("refreshed"), true);
+	if (bRemoveOrphanedPins)
+	{
+		Result->SetNumberField(TEXT("orphanedPinsRemoved"), OrphanedPinsRemoved);
+	}
 
 	// Recompile by default and report the before/after so a caller can see the effect.
 	bool bCompile = true;

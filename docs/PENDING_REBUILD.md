@@ -75,6 +75,49 @@ possible: move the box back over the nodes it still lists, rather than deleting 
    can be built. **If those lists are empty too, the record did not survive and the boxes can only
    be deleted, not restored.** That question is open until this runs.
 
+### 3. `removeOrphanedPins`: an option on `refresh_blueprint`
+
+`MCPCommandHandler.cpp`, in `HandleRefreshBlueprint` after `RefreshAllNodes`. The server side is in
+`mcp-server/src/index.ts`: the parameter is `removeOrphanedPins` and the result carries
+`orphanedPinsRemoved`.
+
+It walks every graph the Blueprint owns and, on each node, removes every pin with `bOrphanedPin` set
+that has no links. Only unlinked orphans: a linked orphan is still holding wiring somebody may mean
+to move, and silently dropping it would lose that. `RemovePin` calls `Modify()` itself; the sweep
+runs inside the `FScopedTransaction` `refresh_blueprint` already opens, so it is one undo step.
+
+**Why:** `RefreshAllNodes` reconstructs every node, which reshapes its pins, and `UK2Node` keeps the
+pins a node no longer declares as orphaned pins on purpose (`OrphanedPinSaveMode = SaveAllButExec`):
+right after a rename the old pin may still be holding a connection that has not been rewired yet.
+That default is right in the editor and wrong as an end state. A Blueprint whose variable was
+renamed keeps compiling with warning rows for pins the user cannot even see; `refresh_blueprint`
+does not clear them, `cleanup_blueprint` does not touch them, the engine exposes no bulk API for them
+(`DisableOrphanPins` is a read-only CVar, so it cannot be flipped at runtime either), and no bridge
+command can remove a pin at all. This was found on `UMG_ShipSquadInfo` in the AdAstra project:
+renaming `m_ShipType` / `m_EquipmentGroup` / `m_Equipment` on the child widget left the parent's
+three `Create Widget` nodes holding the old pins, six compile errors that rewiring fixed and nine
+orphan warnings nothing could clear.
+
+**Verify after rebuild:**
+
+1. `unreal_refresh_blueprint` with only `path` on that Blueprint. Expect the warnings still present
+   and no `orphanedPinsRemoved` key in the reply.
+2. Same call with `removeOrphanedPins: true`. Expect `orphanedPinsRemoved` to equal the number of
+   warnings, and the recompile to report zero.
+3. Ctrl+Z in the editor once. All removed pins come back together: this is what proves the sweep is
+   inside the existing transaction rather than opening its own.
+4. On a Blueprint with a deliberately linked orphan (rename a variable and leave the old pin wired),
+   expect the linked pin is not counted and the wiring survives.
+
+**Done, 2026-12-24: compiled and verified.** Built with `RunUAT BuildPlugin` against UE 5.6
+(public engine APIs only, the editor untouched) and installed engine-wide by copying
+`UnrealMCPBridge/Source` and the packaged `Binaries/Win64` into
+`<Engine>/Engine/Plugins/Marketplace/UnrealMCPBridge`. Verified live on `UMG_ShipSquadInfo` in the
+AdAstra project, which had nine orphaned pins left by a child-widget variable rename:
+`orphanedPinsRemoved: 9`, and the recompile went from nine warnings to `errorCount: 0,
+warningCount: 0`. The sweep also proved reachable through `run_batch` on a server that predated the
+parameter, because `run_batch` step params are passed through untyped.
+
 ## How to rebuild
 
 **Compile it first, without going near the project.** Copying unverified C++ into a project's

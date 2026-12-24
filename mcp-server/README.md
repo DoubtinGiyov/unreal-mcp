@@ -211,11 +211,11 @@ table cannot quietly go stale the way the standing instructions did.
 | profile | standing tokens | what it is |
 |---|---:|---|
 | `compact` | 259 | one gateway tool; run, find and describe everything through it |
-| `search` | 2535 | five tools; hand it a sentence or a preset name |
+| `search` | 2536 | five tools; hand it a sentence or a preset name |
 | `minimal` | 4339 | ten tools, fixed, for a small local model |
-| `core` | 13361 | the authoring spine |
-| `lazy` | 13668 | `core` plus deferred groups |
-| `full` | 53826 | everything, for a model that can afford it |
+| `core` | 13362 | the authoring spine |
+| `lazy` | 13669 | `core` plus deferred groups |
+| `full` | 54004 | everything, for a model that can afford it |
 <!-- costs:end -->
 
 The three flagship journeys — a bug, a feature and a change, each run from the sentence a person
