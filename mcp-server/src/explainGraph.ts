@@ -101,7 +101,7 @@ export interface ExplainOptions {
    * Only chains that mention this, in their entry name or any step. Case-insensitive substring.
    *
    * A big event graph explains 99 chains and a question is almost never about all of them.
-   * Measured on BP_Player: 3,176 tokens for the whole thing, of which the fifteen vacuum chains
+   * Measured on BP_Player: 3,176 tokens for the whole thing, of which the fifteen siphon chains
    * somebody asked for were 17%. Filtering after the fact - which is what a caller does with the
    * reply in hand - has already paid for the other 83%.
    */
@@ -110,8 +110,8 @@ export interface ExplainOptions {
 
 export function explainGraph(summary: GraphSummary, options: ExplainOptions = {}): GraphExplanation {
   const maxStepsPerChain = options.maxStepsPerChain ?? DEFAULT_MAX_STEPS_PER_CHAIN;
-  // Every term rather than one literal substring - see matchTerms.ts. "vacuum charge" showed 0
-  // chains here and "VacuumCharge" showed 2, which is the trap, not a filter working.
+  // Every term rather than one literal substring - see matchTerms.ts. "siphon charge" showed 0
+  // chains here and "SiphonCharge" showed 2, which is the trap, not a filter working.
   const terms = matchTerms(options.match);
   const needle = (options.match ?? "").trim().toLowerCase();
   const nodes = summary.nodes ?? [];
@@ -204,7 +204,7 @@ export function explainGraph(summary: GraphSummary, options: ExplainOptions = {}
    * What a Branch tests, in the graph's own words.
    *
    * Without this a chain reads "Branch -> Branch -> Add Force", which names the shape of the logic
-   * and none of its content. That cost a real debugging session: the vacuum drag in a shipped
+   * and none of its content. That cost a real debugging session: the siphon drag in a shipped
    * project applies its force behind a second Branch whose condition is `Has Authority`, so it never
    * runs on a client - and this explanation, the cheap read models are told to prefer, did not
    * contain the word "authority" anywhere in the chain. The expensive node-and-pin read had to be
@@ -333,7 +333,7 @@ export function explainGraph(summary: GraphSummary, options: ExplainOptions = {}
  * Where a chain RUNS, on the line that says what it does.
  *
  * This is the tool a model is told to read first, and it described a Server RPC exactly the way it
- * described an ordinary event: "StartVaccum -> Branch (Get isAlive) -> ...". Whether that chain is
+ * described an ordinary event: "StartSiphon -> Branch (Get isAlive) -> ...". Whether that chain is
  * server-only is not a detail of one node, it is the frame for every node after it - a Multicast
  * called from it reaches everyone, the same call from a client reaches nobody, and a variable
  * written on it needs replication to be seen anywhere else.
@@ -386,7 +386,7 @@ function runsOnTag(runsOn: string | undefined): string {
   const alreadySaid = new Set<string>();
   // Kept only when the note is ABOUT something shown.
   //
-  // These were unscoped while the chains above were filtered, so `match: "vacuum"` printed fifteen
+  // These were unscoped while the chains above were filtered, so `match: "siphon"` printed fifteen
   // chains and then ten notes about entry points it had just withheld - and a match of nothing
   // printed all ten with no chains at all, 516 tokens describing what the caller had excluded.
   //

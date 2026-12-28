@@ -16,7 +16,7 @@ test("a Blueprint runtime error is returned as fields, not as text", () => {
   const result = summariseRuntimeLog(
     [
       "[2026.08.18-23.09.00:000][ 50]LogPlayLevel: PlayLevel",
-      line("PIE", "Error", accessedNone("VacuumableComp", "BP_BaseCharacter_C", "RemovePlayer", "EventGraph", "BP_Player")),
+      line("PIE", "Error", accessedNone("SiphonableComp", "BP_ExampleCharacter_C", "RemovePlayer", "EventGraph", "BP_Player")),
     ].join("\n")
   );
   assert.equal(result.issues.length, 1);
@@ -24,7 +24,7 @@ test("a Blueprint runtime error is returned as fields, not as text", () => {
   assert.equal(issue.blueprint, "BP_Player");
   assert.equal(issue.node, "RemovePlayer");
   assert.equal(issue.graph, "EventGraph");
-  assert.equal(issue.property, "VacuumableComp");
+  assert.equal(issue.property, "SiphonableComp");
   assert.match(issue.fix, /does not exist on a client unless it replicates/);
 });
 
@@ -121,8 +121,8 @@ test("a clean session says so instead of inventing something", () => {
 test("the log path is derived from the .uproject the editor reports", () => {
   // Asked of the editor rather than configured, so it cannot read one project's log while editing
   // another.
-  const path = logFileFor("A:/UnrealProjects/AVS56_BugHunt/AntiVirusSquad.uproject");
-  assert.match(path.replace(/\\/g, "/"), /AVS56_BugHunt\/Saved\/Logs\/AntiVirusSquad\.log$/);
+  const path = logFileFor("D:/Projects/BugHunt/BugHunt.uproject");
+  assert.match(path.replace(/\\/g, "/"), /BugHunt\/Saved\/Logs\/BugHunt\.log$/);
 });
 
 // --- Shapes that arrived as "?" ------------------------------------------------------------------
@@ -141,12 +141,12 @@ test("an owner named with spaces still yields the node - \"in not an UClass\"", 
         "PIE",
         "Error",
         'Blueprint Runtime Error: "Accessed None trying to read (real) property CallFunc_Array_Get_Item in not an UClass". ' +
-          "Node:  SetNavLinkStatus Graph:  TakeDamage Function:  Take Damage Blueprint:  BP_FireWall"
+          "Node:  SetNavLinkStatus Graph:  TakeDamage Function:  Take Damage Blueprint:  BP_ExampleActor"
       ),
     ].join("\n")
   );
   assert.equal(result.issues.length, 1);
-  assert.equal(result.issues[0].blueprint, "BP_FireWall");
+  assert.equal(result.issues[0].blueprint, "BP_ExampleActor");
   assert.equal(result.issues[0].node, "SetNavLinkStatus");
   assert.equal(result.issues[0].property, "CallFunc_Array_Get_Item");
 });

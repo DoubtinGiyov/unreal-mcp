@@ -1,7 +1,7 @@
 /**
  * Compiling a Blueprint while the game is running crashes the editor.
  *
- * Measured, not theorised: changing one variable's replication flag on `BP_VirusData` - a replicated
+ * Measured, not theorised: changing one variable's replication flag on `BP_ExampleData` - a replicated
  * actor with live instances in two PIE worlds - and calling `compile_blueprint` took UnrealEditor 5.6
  * down with `EXCEPTION_ACCESS_VIOLATION` in `CoreUObject`, and the unsaved change went with it.
  *

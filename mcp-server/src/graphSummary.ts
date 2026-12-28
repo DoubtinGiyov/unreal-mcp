@@ -87,13 +87,13 @@ function compactNode(node: SummaryNodeLike, positions = false, contents = false)
     title: node.title,
     ...(node.ghost ? { ghost: true } : {}),
     // Where the event RUNS, when the bridge knows. A Server RPC and a Multicast are both a
-    // CustomEvent with an ordinary one-line title, so without this the summary says "StartVaccum"
+    // CustomEvent with an ordinary one-line title, so without this the summary says "StartSiphon"
     // for an event whose full detail reads "Replicated From Client, Executes On Server" - and
     // whether a chain is server-only changes what every node after it means.
     //
     // The bridge has computed this all along and this function threw it away: compactNode rebuilds
     // each node from a fixed set of fields, so a field added upstream is silently dropped here. It
-    // cost a real diagnosis - tracing one vacuum bug took eight calls and a detour through
+    // cost a real diagnosis - tracing one siphon bug took eight calls and a detour through
     // read_node_detail to recover a fact the first reply already had.
     //
     // Emitted only for replicated events, so the common case still costs nothing.
@@ -150,12 +150,12 @@ export const DEFAULT_MAX_NODES = 60;
 /**
  * A neighbour of a match: id, type and title, and nothing else.
  *
- * The reason it carries no pins is the whole reason it is here. A caller who filtered to "Kronos
+ * The reason it carries no pins is the whole reason it is here. A caller who filtered to "Example
  * Match" gets a node whose wiring reads `in HostParams <- BE59B028.ReturnValue` - an id that is not
  * in the reply, because the node it names did not match. The link cannot be followed, so the filter
  * that was supposed to save a call has cost one.
  *
- * A title fixes that outright: "Make Kronos Host Params" is immediately the thing you wanted, and
+ * A title fixes that outright: "Make Example Host Params" is immediately the thing you wanted, and
  * you go straight to unreal_read_node_detail for its pin defaults. Carrying the neighbour's own
  * wiring as well would drag in a second ring of unresolvable ids and undo the saving, so it stops
  * at one hop.
@@ -198,8 +198,8 @@ export function capGraphSummary(result: GraphSummaryLike, options: CapOptions = 
   const all = result.nodes ?? [];
   const needle = (options.match ?? "").trim().toLowerCase();
 
-  // Every term rather than one literal substring - see matchTerms.ts. "vacuum charge" matched 0
-  // nodes here and "VacuumCharge" matched 5.
+  // Every term rather than one literal substring - see matchTerms.ts. "siphon charge" matched 0
+  // nodes here and "SiphonCharge" matched 5.
   const terms = matchTerms(options.match);
   const filtered = needle
     ? all.filter((n) => matchesAllTerms(`${n.title ?? ""} ${n.type ?? ""}`, terms))

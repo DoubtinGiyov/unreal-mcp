@@ -147,7 +147,7 @@ not working.
    - **On a graph you built:** `unreal_auto_layout_graph` ranks nodes into columns and wraps each
      execution chain in a titled comment box.
    - **On a graph somebody else maintains:** do NOT run it. It relays out the WHOLE graph - measured
-     once at 209 of their nodes moved to place 4 of yours, and in this project it left `GM_Gameplay`
+     once at 209 of their nodes moved to place 4 of yours, and in this project it left `GM_Example`
      with 63 of its 206 nodes at x=0 and **eleven comment boxes naming systems that had moved out
      from under them**. Nothing in a compile shows that, and geometry cannot undo it: once the nodes
      have moved, nothing in their positions or their wiring says which box used to own them. Use
@@ -225,8 +225,8 @@ cost one failed call to discover:
 
 - **The target pin on function calls is named `self`**, even though the editor displays it as
   "Target". Wire component and object targets to `.self`.
-- **Cast output pins on Blueprint classes contain spaces**: casting to `BP_VacuumPlayer` yields
-  a pin named `AsBP Vacuum Player`, not `AsBP_VacuumPlayer`. Native classes have no spaces
+- **Cast output pins on Blueprint classes contain spaces**: casting to `BP_SiphonPlayer` yields
+  a pin named `AsBP Siphon Player`, not `AsBP_SiphonPlayer`. Native classes have no spaces
   (`AsPawn`).
 - **Struct pin defaults are comma triples**: vectors and rotators take `"0, -90, 0"`, never the
   named form `"(Pitch=0,Yaw=-90)"`. Rotator order is Pitch, Yaw, Roll.
@@ -276,7 +276,7 @@ cost one failed call to discover:
 
   A full graph has no gaps. An invented coordinate does not land in one - it lands on somebody's
   existing system. Sixty nodes went into a 982-node `BP_Player` this way, across four regions,
-  interleaved with 154 of the owner's nodes; it compiled, it ran, and his verdict was *"it's like
+  interleaved with 154 of the project's nodes; it compiled, it ran, and the verdict was *"it's like
   taking headphones and you scramble the wires."*
 
   Omit them and each node is placed beside whatever it connects to, which is both correct and free.
@@ -297,7 +297,7 @@ cost one failed call to discover:
 
 - **Touch only what the task names.** If movement already works, do not rebuild movement. Read
   first (`search_project`, graph summaries), reuse existing functions and events, and add the
-  smallest graph that delivers the request. The owner's test of good judgment: "if I don't need
+  smallest graph that delivers the request. A good test of judgment: "if I don't need
   to touch a system that's already in the event graph, I won't touch it."
 - **Read the graph before placing nodes.** Fresh Actor Blueprints ship with stub events
   (BeginPlay, Overlap, Tick) near the origin, and existing projects have real logic there. Take

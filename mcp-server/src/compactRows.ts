@@ -335,7 +335,7 @@ export function asCountMap<T extends Row>(rows: T[] | undefined, keyField: strin
  *
  * The rows arrived as {package, assetName, assetClass}, and two of the three fields were free:
  *
- *   {"package":"/Game/.../PC_Gameplay","assetName":"PC_Gameplay","assetClass":"Blueprint"}
+ *   {"package":"/Game/.../PC_Example","assetName":"PC_Example","assetClass":"Blueprint"}
  *
  * `assetName` is the last segment of `package`, which is the same redundancy compactBlueprintRow
  * already removes from a Blueprint listing. `assetClass` is "Blueprint" on nearly every row of a

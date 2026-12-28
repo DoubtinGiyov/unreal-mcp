@@ -20,12 +20,12 @@ test("a project with its own editor target builds that, not the engine's", () =>
   // The bug this exists for: passing "UnrealEditor" here put both editors in one action graph, and
   // each wanted to link the project's plugin DLLs to the same paths. UBT refuses that, and says only
   // "Action graph is invalid" - which points at nothing.
-  const projectFile = projectWith(["AntiVirusSquad.Target.cs", "AntiVirusSquadEditor.Target.cs"]);
-  assert.equal(editorTargetName(projectFile), "AntiVirusSquadEditor");
+  const projectFile = projectWith(["ExampleProject.Target.cs", "ExampleProjectEditor.Target.cs"]);
+  assert.equal(editorTargetName(projectFile), "ExampleProjectEditor");
 });
 
 test("the game target is never mistaken for the editor one", () => {
-  const projectFile = projectWith(["AntiVirusSquad.Target.cs"]);
+  const projectFile = projectWith(["ExampleProject.Target.cs"]);
   assert.equal(editorTargetName(projectFile), "UnrealEditor");
 });
 

@@ -28,7 +28,7 @@ import type { GetProjectOverviewResult, ListBlueprintsResult } from "./types.js"
  * drop loot when they die", plan_feature examined the concept **enemie** - and on a real project
  * that finds a different system entirely:
  *
- *   enemie   BP_WaveSystem, BP_DummyTurret, GM_TutGameplay, BP_BaseCharacter, ...
+ *   enemie   BP_WaveSystem, BP_DummyTurret, GM_Tutorial, BP_ExampleCharacter, ...
  *   enemy    BP_BaseEnemy, BP_EnemyController, BP_FlyingEnemy, BPI_Enemy, BPI_EnemyInteractable
  *
  * The first list is spawner bookkeeping - assets with a variable called something like
@@ -313,7 +313,7 @@ export async function planFeature(
     // carefully on top of code that was replaced and left on the canvas.
     //
     // Measured on the real project: "add a countdown before the wave starts" reports the countdown
-    // system across GM_Gameplay, GS_Gameplay and WBP_HUD, naming ShowCountdown among the assets to
+    // system across GM_Example, GS_Example and WBP_HUD, naming ShowCountdown among the assets to
     // read - and nothing anywhere calls ShowCountdown, UpdateCountdown or HideCountdown.
     //
     // Deciding it here would mean reading every graph in the project, which this tool does not do,

@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 
 import { gatesAlongChain, describeGates } from "../dist/inputChain.js";
 
-// Built from the real chain this was written for: holding the vacuum did nothing, and finding out
+// Built from the real chain this was written for: holding the siphon did nothing, and finding out
 // why meant reading the input node, following exec pins, reading each Branch and chasing what fed
 // its condition - one call at a time, three times in one session.
 //
-//   EnhancedInputAction IA_Vacuum -> StartVaccum -> Branch(isAlive) -> Can Aim -> Branch(Can Aim) -> Set Tag
+//   EnhancedInputAction IA_Siphon -> StartSiphon -> Branch(isAlive) -> Can Aim -> Branch(Can Aim) -> Set Tag
 
 const node = (id, type, title, pins = []) => ({ id, type, title, pins });
 const execOut = (name, to) => ({ name, direction: "out", category: "exec", linkedTo: [{ node: to, pin: "execute" }] });
@@ -16,8 +16,8 @@ const condFrom = (from) => ({ name: "Condition", direction: "in", category: "boo
 const chain = () =>
   new Map(
     [
-      node("input", "K2Node_EnhancedInputAction", "EnhancedInputAction IA_Vacuum", [execOut("Started", "start")]),
-      node("start", "K2Node_CustomEvent", "StartVaccum", [execOut("then", "br1")]),
+      node("input", "K2Node_EnhancedInputAction", "EnhancedInputAction IA_Siphon", [execOut("Started", "start")]),
+      node("start", "K2Node_CustomEvent", "StartSiphon", [execOut("then", "br1")]),
       node("alive", "K2Node_VariableGet", "Get isAlive"),
       node("br1", "K2Node_IfThenElse", "Branch", [condFrom("alive"), execOut("then", "canaim")]),
       node("canaim", "K2Node_MacroInstance", "Can Aim", [execOut("then", "br2")]),
@@ -32,7 +32,7 @@ test("every gate between the input and the effect is named, in order", () => {
   assert.deepEqual(
     gates.map((g) => g.reads),
     ["Get isAlive", "Can Aim"],
-    "the two conditions that decide whether the vacuum starts"
+    "the two conditions that decide whether the siphon starts"
   );
   // Order is the whole point: the first false one is the one that stopped it.
   assert.ok(gates[0].step < gates[1].step);
@@ -83,7 +83,7 @@ test("a loop in the exec graph terminates the walk", () => {
 });
 
 test("the sentence names the gates in order and says which one matters", () => {
-  const text = describeGates("IA_Vacuum", gatesAlongChain("input", chain()));
+  const text = describeGates("IA_Siphon", gatesAlongChain("input", chain()));
   assert.match(text, /Get isAlive -> Can Aim/);
   assert.match(text, /FIRST one that is false/);
 });
@@ -92,27 +92,27 @@ test("a repeated condition is named once", () => {
   // Has Authority twice in a chain is common and saying it twice is noise.
   const nodes = chain();
   nodes.get("br2").pins = [condFrom("alive"), execOut("then", "tag")];
-  const text = describeGates("IA_Vacuum", gatesAlongChain("input", nodes));
+  const text = describeGates("IA_Siphon", gatesAlongChain("input", nodes));
   assert.equal((text.match(/Get isAlive/g) ?? []).length, 1);
 });
 
 test("a call to a custom event is followed into its body", () => {
   // The case that matters and the one the first version missed. An ability's gates live inside the
-  // server RPC, not in the input chain that asks for it: pressing the vacuum calls StartVaccum, and
-  // isAlive and Can Aim are inside StartVaccum. Calling an event does not link to its body in the
+  // server RPC, not in the input chain that asks for it: pressing the siphon calls StartSiphon, and
+  // isAlive and Can Aim are inside StartSiphon. Calling an event does not link to its body in the
   // exec graph - the body is its own entry point - so following links alone walks straight past.
   const nodes = new Map(
     [
-      node("input", "K2Node_EnhancedInputAction", "EnhancedInputAction IA_Vacuum", [execOut("Started", "callStart")]),
-      node("callStart", "K2Node_CallFunction", "Start Vaccum\nTarget is BP Player"),
+      node("input", "K2Node_EnhancedInputAction", "EnhancedInputAction IA_Siphon", [execOut("Started", "callStart")]),
+      node("callStart", "K2Node_CallFunction", "Start Siphon\nTarget is BP Player"),
       // The event body, reachable only by name.
-      node("evStart", "K2Node_CustomEvent", "Start Vaccum", [execOut("then", "br1")]),
+      node("evStart", "K2Node_CustomEvent", "Start Siphon", [execOut("then", "br1")]),
       node("alive", "K2Node_VariableGet", "Get isAlive"),
       node("br1", "K2Node_IfThenElse", "Branch", [condFrom("alive"), execOut("then", "done")]),
       node("done", "K2Node_CallFunction", "Set Gameplay Tag MC"),
     ].map((n) => [n.id, n])
   );
-  const events = new Map([["Start Vaccum", "evStart"]]);
+  const events = new Map([["Start Siphon", "evStart"]]);
 
   assert.deepEqual(gatesAlongChain("input", nodes, 40).map((g) => g.reads), [], "without the event map it finds nothing");
   assert.deepEqual(
@@ -138,17 +138,17 @@ test("a call that is not an event in this graph is stepped over, not followed", 
 
 test("a call is matched to its event across the editor's spacing", () => {
   // The bug the first version shipped with, and the reason its own test passed: the editor writes a
-  // CALL node's title as a display name - "Start Vaccum" - while the EVENT is named StartVaccum.
+  // CALL node's title as a display name - "Start Siphon" - while the EVENT is named StartSiphon.
   // Matching literally works only when both sides are spelled the same way, which no real graph does.
   const nodes = new Map(
     [
-      node("input", "K2Node_EnhancedInputAction", "EnhancedInputAction IA_Vacuum", [execOut("Started", "call")]),
-      node("call", "K2Node_CallFunction", "Start Vaccum\nTarget is BP Player"),
-      node("ev", "K2Node_CustomEvent", "StartVaccum", [execOut("then", "br")]),
+      node("input", "K2Node_EnhancedInputAction", "EnhancedInputAction IA_Siphon", [execOut("Started", "call")]),
+      node("call", "K2Node_CallFunction", "Start Siphon\nTarget is BP Player"),
+      node("ev", "K2Node_CustomEvent", "StartSiphon", [execOut("then", "br")]),
       node("alive", "K2Node_VariableGet", "Get isAlive"),
       node("br", "K2Node_IfThenElse", "Branch", [condFrom("alive")]),
     ].map((n) => [n.id, n])
   );
-  const gates = gatesAlongChain("input", nodes, 40, new Map([["StartVaccum", "ev"]]));
+  const gates = gatesAlongChain("input", nodes, 40, new Map([["StartSiphon", "ev"]]));
   assert.deepEqual(gates.map((g) => g.reads), ["Get isAlive"]);
 });

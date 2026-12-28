@@ -59,14 +59,14 @@ test("the source to reroute through a guard is the real node, not the wire", () 
   const nodes = [
     n("ev", "K2Node_Event", "Event BeginPlay", [out("then", ["knot", "InputPin"])]),
     n("knot", "K2Node_Knot", "Reroute Node", [out("OutputPin", ["cast", "execute"])]),
-    n("cast", "K2Node_DynamicCast", "Cast To GM_Gameplay"),
+    n("cast", "K2Node_DynamicCast", "Cast To GM_Example"),
   ];
   assert.deepEqual(execSources("cast", nodes, map(nodes)), [{ fromNode: "ev", fromPin: "then" }]);
 });
 
 test("a filtered explanation does not carry notes about chains it withheld", async () => {
   // I added `match` to explain_graph earlier and narrowed only the chain text. Measured afterwards
-  // on BP_Player's event graph: match "vacuum" showed 15 chains and still returned 25 entryIds and
+  // on BP_Player's event graph: match "siphon" showed 15 chains and still returned 25 entryIds and
   // 10 shared-node notes, and match "zzzznope" showed nothing and still returned all 25 and all 10 -
   // 516 tokens describing exactly what the caller had excluded.
   //

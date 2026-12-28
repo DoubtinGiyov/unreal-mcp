@@ -17,7 +17,7 @@ Last updated: 2026-08-07
 
 - **All 8 new write/edit commands compile successfully against the real stock UE 5.8
   install**, verified the same two ways as M1: an isolated `RunUAT BuildPlugin` package
-  build, and a direct `UnrealBuildTool` build against the actual `AntiVirusSquadUE58`
+  build, and a direct `UnrealBuildTool` build against the actual `ExampleProject`
   project. Both succeeded on the **first attempt** this time (M1's `MakeError` naming
   collision lesson was applied from the start; see "Ground rules" below).
 - **All 13 MCP tools (5 from M1 + 8 new) verified end-to-end over the real MCP stdio
@@ -35,8 +35,8 @@ Last updated: 2026-08-07
 
 ### C++ plugin: 8 new commands in `MCPCommandHandler.cpp`
 
-Location (source of truth): `F:\!Projects\UnrealMCP\UnrealMCPBridge\Source\UnrealMCPBridge\`
-Deployed/build copy: `A:\UnrealProjects\AntiVirusSquadUE58\Plugins\UnrealMCPBridge\`
+Location (source of truth): `<repo>/UnrealMCPBridge\Source\UnrealMCPBridge\`
+Deployed/build copy: `<Project>\Plugins\UnrealMCPBridge\`
 
 | Command | What it does | Key APIs |
 |---|---|---|
@@ -73,7 +73,7 @@ Build.cs change: added the `MessageLog` module (needed for `FTokenizedMessage`/
   handler above calls Kismet2/EdGraph/AssetRegistry APIs directly, no `AsyncTask`
   marshaling anywhere.
 - Same build-verification bar as M1: both an isolated `RunUAT BuildPlugin` package build
-  and a direct `UnrealBuildTool` build against the real `AntiVirusSquadUE58.uproject`.
+  and a direct `UnrealBuildTool` build against the real `ExampleProject.uproject`.
 
 ### MCP server: 8 new tools in `mcp-server/src/index.ts`
 
@@ -98,11 +98,11 @@ deliberate choice given the M2 brief's emphasis on it being the safety net.
    `EBlueprintStatus` enumerators, the `UK2Node_*` construction pattern, and the
    `UEdGraphSchema_K2::PC_*` type constants).
 2. **Direct build against the real project** (`UnrealBuildTool` against
-   `AntiVirusSquadUE58.uproject`, same as M1's Verification 2): `Result: Succeeded`, exit
+   `ExampleProject.uproject`, same as M1's Verification 2): `Result: Succeeded`, exit
    code 0, ~94s (incremental: only the 4 changed files recompiled:
    `Module.UnrealMCPBridge.cpp`, `MCPCommandHandler.cpp`, `MCPTcpServer.cpp`, plus
    relink). Updated `UnrealEditor-UnrealMCPBridge.dll` is live in
-   `A:\UnrealProjects\AntiVirusSquadUE58\Plugins\UnrealMCPBridge\Binaries\Win64\`.
+   `<Project>\Plugins\UnrealMCPBridge\Binaries\Win64\`.
    Again, the user should not see a first-compile prompt.
 3. **TypeScript**: `npm run build` and `npx tsc --noEmit` both clean, zero errors, for
    all 13 tools combined.
@@ -168,7 +168,7 @@ much riskier operations:
 
 ## Engine reference source: still broken, still not a blocker
 
-`A:\UnrealEngineSource\UnrealEngine-5.8` was checked again this session and remains
+`<engine source clone>` was checked again this session and remains
 **not a valid git repository** (a separate re-clone is reportedly in progress outside
 this task, per instruction to not wait on or fix it). As in M1, none of this milestone's
 C++ used it. All API usage came from general UE knowledge and was validated by getting
@@ -179,7 +179,7 @@ source.
 
 ## Manual steps required from the user (do these in order)
 
-1. **Open `AntiVirusSquadUE58.uproject` in UE 5.8**, if not already open from M1. The
+1. **Open `ExampleProject.uproject` in UE 5.8**, if not already open from M1. The
    plugin (including all M2 commands) has already been compiled directly into the
    project this session, so no first-compile prompt should appear (see Verification 2
    above for the exact build result).
@@ -210,7 +210,7 @@ source.
       leave a required pin disconnected) to confirm `compile_blueprint` actually
       surfaces the error instead of silently reporting success.
 4. **Delete `/Game/_MCPTest/` when done** (or leave it; it's an isolated scratch
-   folder under the throwaway `AntiVirusSquadUE58` duplicate project, not the user's
+   folder under the throwaway `ExampleProject` duplicate project, not the user's
    real content).
 5. Report back anything that looks wrong: wrong pin names, a `class_not_found` for a
    class that should resolve, `compile_blueprint` missing an error it should have

@@ -77,12 +77,12 @@ export function parseBuildOutput(output: string, projectDir?: string): {
 
   // Deliberately string work rather than node:path. UnrealBuildTool emits Windows paths with
   // backslashes, and node:path answers questions about the platform it is RUNNING on: on Linux
-  // isAbsolute("M:/Proj/X.cpp") is false and relative() treats the whole thing as a filename, so
+  // isAbsolute("D:/Proj/X.cpp") is false and relative() treats the whole thing as a filename, so
   // every diagnostic came back with its full path instead of a project-relative one. CI caught that
   // on the first Linux run of these tests, which is exactly what CI is for - it had been correct on
   // the one machine that wrote it.
   //
-  // Case-insensitive because Windows is, and a project at M:\Proj reporting m:\proj\... in a
+  // Case-insensitive because Windows is, and a project at D:/Proj reporting d:/proj/... in a
   // diagnostic is a real thing UBT does.
   const root = (projectDir ?? "").split("\\").join("/").replace(/\/+$/, "");
   const shorten = (file: string) => {
@@ -285,7 +285,7 @@ export interface CompileOptions {
  * This was hardcoded, and the bug it caused is worth writing down because it hid for so long and
  * because the symptom named nothing useful.
  *
- * A project with C++ of its own defines its own editor target - `AntiVirusSquadEditor.Target.cs` in
+ * A project with C++ of its own defines its own editor target - `ExampleProjectEditor.Target.cs` in
  * `Source/`. Asking UnrealBuildTool to build `UnrealEditor` for that project puts BOTH targets in one
  * action graph, and each of them wants to link the project's plugin DLLs to the same paths. Two
  * actions producing one file is exactly what UBT refuses:
@@ -294,7 +294,7 @@ export interface CompileOptions {
  *   Result: Failed (ActionGraphInvalid)
  *
  * Nothing in that says "wrong target". The two actions differ in one prerequisite - a shared PCH
- * under `Intermediate/Build/Win64/x64/UnrealEditor/` versus one under `.../AntiVirusSquadEditor/` -
+ * under `Intermediate/Build/Win64/x64/UnrealEditor/` versus one under `.../ExampleProjectEditor/` -
  * and finding that meant diffing the two JSON files UBT writes on the way out.
  *
  * It survived because UBT caches a makefile: as long as one built by other means was valid, the

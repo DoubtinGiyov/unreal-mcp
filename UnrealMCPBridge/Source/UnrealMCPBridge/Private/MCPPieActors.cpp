@@ -5,7 +5,7 @@
 // interaction can happen at all.
 //
 // That is not a corner case. Verifying a two-player ability in PIE means both players are in range
-// of each other, and they spawn at different PlayerStarts. Holding the vacuum key in an automated
+// of each other, and they spawn at different PlayerStarts. Holding the siphon key in an automated
 // session did nothing for exactly that reason - the input arrived, the ability ran, and there was
 // no target within reach, so every value stayed at its default and the session proved nothing. A
 // person solves this by ejecting and dragging the pawn. This is that.

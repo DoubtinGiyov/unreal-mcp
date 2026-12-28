@@ -46,7 +46,7 @@ function firstAsset(className) {
   }
 }
 
-const BP = "/Game/AntiVirusSquad/_Core/Characters/Players/BP_Player";
+const BP = "/Game/ExampleProject/_Core/Characters/Players/BP_Player";
 
 const cases = [
   ["unreal_read_anim_blueprint", () => ({ path: firstAsset("AnimBlueprint") })],

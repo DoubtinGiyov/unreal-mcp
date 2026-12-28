@@ -300,9 +300,9 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleSetVariableType(const TSharedP
 	 * returns its conservative default - which DECLINES. So the retype silently does not happen and
 	 * the reply says it did.
 	 *
-	 * Measured: retyping a wired GuideTargetData from BP_VirusData_C to Actor returned
+	 * Measured: retyping a wired GuideTargetData from BP_ExampleData_C to Actor returned
 	 * {"from":"object","to":"object:Actor","compiled":{"errorCount":0}} and the variable was still
-	 * BP_VirusData_C afterwards. Every field in that reply was true except the one that mattered.
+	 * BP_ExampleData_C afterwards. Every field in that reply was true except the one that mattered.
 	 *
 	 * That is the other half of the unattended guard. Suppressing the dialog stops the editor
 	 * hanging; without this, it converts a hang into a lie. A command that can be declined has to
@@ -615,7 +615,7 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleRenameVariable(const TSharedPt
  * There was no way to rename a graph at all - rename_variable, rename_component, rename_asset,
  * rename_struct_field and rename_enum_entry all existed, and the one a person does most often did
  * not. It surfaced as a fix nobody could take: name-has-stray-whitespace tells a caller to rename
- * "OnRep_VacuumDragged " and, for a graph, named an action this bridge could not perform.
+ * "OnRep_SiphonDragged " and, for a graph, named an action this bridge could not perform.
  *
  * ## Why this also touches variables
  *

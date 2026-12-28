@@ -1,6 +1,6 @@
 # Live Verification: first real session against a running Editor
 
-Date: 2026-08-08. Target: `A:\UnrealProjects\AntiVirusSquadUE58` (UE 5.8, stock launcher install),
+Date: 2026-08-08. Target: `<Project>` (UE 5.8, stock launcher install),
 a real ~20-Blueprint game project, not a synthetic test project.
 
 Every milestone up to this point had been build-verified and protocol-verified, but never run
@@ -18,7 +18,7 @@ against an actual open Unreal Editor (see the "unverified" sections of `M1_STATU
 2. **Read path (M1), against real data**: `ping`, `get_project_overview`, `list_blueprints`,
    `search_project`, `list_blueprint_graphs`, `find_references`, `read_blueprint_graph_summary`
    all returned correct, sane results against the real project: 19 real Blueprints (e.g.
-   `AVS_GameInstance`, `BP_Vacuum`, `WB_MainMenu`), correct parent classes, correct graph/node
+   `ExampleGameInstance`, `BP_Siphon`, `WB_Menu`), correct parent classes, correct graph/node
    counts (134+ graphs, 1200+ nodes project-wide).
 3. **Write path (M2), live**: `create_blueprint` → `add_node` (Event) → `compile_blueprint` →
    `save_blueprint` all succeeded against the real editor, producing a real, saved, compiling
@@ -85,14 +85,14 @@ Syncs the plugin source into every configured project and builds against every e
 success is the original problem restated. It requires both a zero exit code and `Result: Succeeded`
 in the output, because trusting an exit code alone is its own genre of bug.
 
-Targets live in `mcp-server/build-targets.json`, since engine and project paths are specific to a
-machine:
+Targets live in `mcp-server/build-targets.json`, which is **not in the repo** - engine and project
+paths are specific to a machine. Copy the committed example
+(`mcp-server/build-targets.example.json`) and edit it:
 
 ```json
 {
   "targets": [
-    { "name": "5.6", "engine": "M:/Unreal/UE_5.6", "project": "A:/.../Test56.uproject" },
-    { "name": "5.8", "engine": "F:/UE_5.8",        "project": "A:/.../Real58.uproject" }
+    { "name": "5.6", "engine": "<engine root>", "project": "<absolute .uproject path>" }
   ]
 }
 ```
@@ -178,8 +178,8 @@ convention, change one pin, re-check. Nothing about it was seeded.
 
 ```
 Hosting and searching disagree about LAN, so a lobby can be created and still never appear in
-the list. LAN hosts: WB_ServerList (Create Kronos Match). Online hosts: PC_MainMenu, WB_MainMenu,
-WB_HostGameButton. LAN searches: none. Online searches: WB_ServerList (Find Kronos Matches).
+the list. LAN hosts: WB_ServerList (Create Example Match). Online hosts: PC_Menu, WB_Menu,
+WB_HostGameButton. LAN searches: none. Online searches: WB_ServerList (Find Example Matches).
 ```
 
 **The same widget** hosted on LAN and searched online. A lobby created from the server list is
@@ -191,11 +191,11 @@ Following the `HostParams` and `SearchParams` links to the nodes that build them
 
 | Node | Pin | Was |
 | --- | --- | --- |
-| `WB_ServerList` / `BE59B028` Make Kronos Host Params | `bIsLanMatch` | `true` |
-| `WB_ServerList` / `D88EC2DF` Make Kronos Search Params | `bIsLanQuery` | `False` |
+| `WB_ServerList` / `BE59B028` Make Example Host Params | `bIsLanMatch` | `true` |
+| `WB_ServerList` / `D88EC2DF` Make Example Search Params | `bIsLanQuery` | `False` |
 
 Before changing anything, every other live host path was read to find the project's convention
-rather than guess one: `PC_MainMenu`, `WB_MainMenu` and `WB_HostGameButton` all build host params
+rather than guess one: `PC_Menu`, `WB_Menu` and `WB_HostGameButton` all build host params
 with `bIsLanMatch = False`. So `False` is what the project means by hosting, and the server list was
 the only path that disagreed. `unreal_set_pin_default_value`, compile, save.
 

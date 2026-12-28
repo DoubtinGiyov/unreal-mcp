@@ -251,13 +251,13 @@ test("an asset reference drops the name the package already carries", () => {
   // Blueprint's dependency list. Measured on a real Blueprint with 116 references: about 1,475
   // tokens of 3,736.
   const out = compactAssetRef({
-    package: "/Game/Folder/PC_Gameplay",
-    assetName: "PC_Gameplay",
+    package: "/Game/Folder/PC_Example",
+    assetName: "PC_Example",
     assetClass: "Blueprint",
   });
   // Nothing left but the package, so the row IS the package. Wrapping one value in an object
   // spends the word "package" once per row to say what position already says.
-  assert.equal(out, "/Game/Folder/PC_Gameplay");
+  assert.equal(out, "/Game/Folder/PC_Example");
 });
 
 test("a class that is not Blueprint is the interesting case, and survives", () => {

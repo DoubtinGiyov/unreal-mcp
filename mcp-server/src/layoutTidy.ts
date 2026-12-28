@@ -183,7 +183,7 @@ export function planTidy(
   //
   // The straighten pass sets x and checks nothing, and only the compact pass looked for collisions.
   // So a straighten could drop a node onto one already standing there: measured on a real system,
-  // which came back reporting "Add and Cast To BP_VirusData are 33 apart" that the tidy itself had
+  // which came back reporting "Add and Cast To BP_ExampleData are 33 apart" that the tidy itself had
   // just created. A pass that fixes one fault by causing another is not a fix.
   //
   // This runs AFTER straightening rather than inside it, which was tried first and was worse: mid-

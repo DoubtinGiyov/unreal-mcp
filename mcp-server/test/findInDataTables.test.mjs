@@ -111,9 +111,9 @@ test("one row yields one hit, however many of its fields match", async () => {
   // A row whose name and three cells all contain the query is still one place to go and look. Four
   // near-identical hits would be four lines saying the same thing.
   const bridge = fakeBridge({
-    "/Game/DT_X.DT_X": [{ rowName: "Vacuum", values: { A: "Vacuum", B: "Vacuum", C: "Vacuum" } }],
+    "/Game/DT_X.DT_X": [{ rowName: "Siphon", values: { A: "Siphon", B: "Siphon", C: "Siphon" } }],
   });
-  const result = await findInDataTables(bridge, "Vacuum");
+  const result = await findInDataTables(bridge, "Siphon");
   assert.equal(result.hitCount, 1);
 });
 

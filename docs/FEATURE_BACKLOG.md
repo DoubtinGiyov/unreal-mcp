@@ -77,7 +77,7 @@ guidance worth shipping to the calling agent anyway.
 
 ## Part 1b: gaps identified by asking "what would a human coder reach for next?"
 
-Added 2026-08-08 at the owner's request to surface things not yet targeted. Ordered by how hard
+Added 2026-08-08 at a user's request to surface things not yet targeted. Ordered by how hard
 they block the "AI does everything a coder does" goal, crossed with token savings.
 
 1. **Batch graph op. (DONE)** `build_graph` ships: nodes with caller refs, "ref.pin" connections,
@@ -92,7 +92,7 @@ they block the "AI does everything a coder does" goal, crossed with token saving
    Blueprint without components is a brain with no body; this is likely the biggest remaining
    capability gap after functions.
 4. **Project settings and INI access.** Read/write config-backed settings objects (default
-   GameMode, maps, input). Explicitly requested by the owner ("change settings... the INI").
+   GameMode, maps, input). Explicitly requested by a user ("change settings... the INI").
 5. **Blueprint Interfaces and Event Dispatchers.** Create/implement interfaces, add dispatchers,
    bind events. Core to how well-architected Blueprint projects decouple systems, and exactly the
    kind of structure an AI should be encouraged to build.
@@ -107,7 +107,7 @@ they block the "AI does everything a coder does" goal, crossed with token saving
 10. **Event didYouMean.** `add_node`'s `event_function_not_found` should list the parent class's
     overridable events the way function lookups already suggest near-misses.
 
-## Part 1c: from the owner's vacuum-challenge review (2026-08-08)
+## Part 1c: from a hands-on challenge review (2026-08-08)
 
 1. **Enhanced Input support.** The challenge used legacy action/axis mappings because they needed
    the least new tooling; that is the wrong default for UE5-era projects. Needed: create
@@ -117,7 +117,7 @@ they block the "AI does everything a coder does" goal, crossed with token saving
 2. **Blueprint lint command.** Server-side detection of the antipatterns any general model
    produces because it thinks engine calls are free: GetAllActorsOfClass (or other world scans)
    driven by Tick, casts inside hot loops, missing authority checks around server-only mutations,
-   unconsumed pure nodes. The owner's friend put it best: "AI seems to think GetAllActorsOfClass
+   unconsumed pure nodes. A user put it best: "AI seems to think GetAllActorsOfClass
    is nearly free." Rides on data the reads already expose.
 3. **Engine patterns cheat sheet ("what does the engine offer").** A curated, searchable map from
    need to engine facility: tabular game data -> Data Tables, designer-tuned curves -> Curve

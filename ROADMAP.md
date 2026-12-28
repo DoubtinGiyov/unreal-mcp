@@ -116,8 +116,8 @@ requests rather than guessed:
    fix" from "gets you to the last step".
 3. **Memory between sessions.** Every session re-derives the project from scratch. Which system is
    live and which was abandoned, what was decided and why - that currently survives only in documents
-   written by hand and re-read on purpose (`docs/AVS_SKIN_SYSTEM.md` exists because getting this
-   wrong cost a whole iteration of work on a dead system). A lead programmer's real value is
+   written by hand and re-read on purpose (an afternoon was once spent fixing a dead system because
+   nothing recorded that its replacement was the live one). A lead programmer's real value is
    accumulated context, and none of it is accumulating.
 4. **Subsystems with no coverage at all:** Gameplay Ability System, State Trees, EQS, AnimGraph
    *authoring* (state machines can be read, not built), material node graphs beyond parameters, and

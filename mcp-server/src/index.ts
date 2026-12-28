@@ -694,7 +694,7 @@ const CORE_PROFILE_TOOLS = new Set([
   //
   // core's only layout tool is this one, which relays out a WHOLE graph - safe on a graph you built
   // from scratch, destructive on anybody else's: it moved 209 of somebody's nodes to place 4, and
-  // left GM_Gameplay with eleven comment boxes naming systems that had moved out from under them,
+  // left GM_Example with eleven comment boxes naming systems that had moved out from under them,
   // which no compile shows. The scoped tidy_layout and the review_layout checker are both absent.
   //
   // Three fixes were measured and none fits. Adding tidy_layout costs 303 tokens over core's 13260
@@ -1722,7 +1722,7 @@ register(
       // Ids for the chains actually written out, not for every chain in the graph.
       //
       // This was built from `explained.chains` while `text` showed a filtered subset, so
-      // match: "vacuum" returned fifteen chains and twenty-five ids - ten of them pointing at entry
+      // match: "siphon" returned fifteen chains and twenty-five ids - ten of them pointing at entry
       // points the same reply had withheld. Filtering half a reply is worse than not filtering it:
       // the caller cannot tell which half they are holding.
       const shown = new Set(explained.shownEntries);
@@ -1814,7 +1814,7 @@ register(
       // gets a view it can afford. See src/graphSummary.ts for the measurement behind the cap.
       // A graph's comment boxes ARE its table of contents, and reading them is orientation for a
       // fraction of what reading the graph costs. Measured on a real EventGraph: 982 nodes is tens
-      // of thousands of tokens; its 83 box titles - Vaccum, Movement, Firing, Networked
+      // of thousands of tokens; its 83 box titles - Siphon, Movement, Firing, Networked
       // Regeneration - are about three hundred, and they say what the Blueprint DOES.
       //
       // Only worth anything on a graph whose author boxed their systems, so an unboxed graph says so
@@ -2012,7 +2012,7 @@ register(
         .optional()
         .describe(
           "For VariableGet/VariableSet: the class that DECLARES the variable, when it lives on another object " +
-            'rather than this Blueprint - e.g. "AVS_GameInstance_C" for a variable read off a cast result. Wire ' +
+            'rather than this Blueprint - e.g. "ExampleGameInstance_C" for a variable read off a cast result. Wire ' +
             "the node's `self` pin to that object. Omit for this Blueprint's own or inherited variables."
         ),
       targetClass: z.string().optional().describe("Required for nodeType Cast: the class to cast to."),
@@ -2518,10 +2518,10 @@ register(
       // The zero-hit note below exists because a search that found nothing dead-ended. A search that
       // FOUND something dead-ends in exactly the same way, and that case had no note at all.
       //
-      // Traced on a real session. Diagnosing why a vacuum drag rubber-banded on clients needed to
+      // Traced on a real session. Diagnosing why a siphon drag rubber-banded on clients needed to
       // know where `LocationDragged` is written. search_project answered:
       //
-      //   {"kind":"variable","path":".../BP_BaseCharacter","context":"struct:Vector variable"}
+      //   {"kind":"variable","path":".../BP_ExampleCharacter","context":"struct:Vector variable"}
       //
       // True, complete for what it searches, and not the thing anybody typed the name for - this
       // index holds declarations, so "where is it declared" is the one question it can answer and
@@ -3843,10 +3843,10 @@ register(
       "**written but never read**, and **declared but never used**. A few seconds, against opening every " +
       "Blueprint one at a time.",
     inputSchema: {
-      variable: z.string().optional().describe('Exact variable name, e.g. "ServerSkinMemory". Case-insensitive.'),
+      variable: z.string().optional().describe('Exact variable name, e.g. "ServerStateCache". Case-insensitive.'),
       /** The spelling six other tools use. See the note on unreal_trace_function_calls. */
       variableName: z.string().optional().describe("Same as `variable`."),
-      pathPrefix: z.string().optional().describe('Scope the scan, e.g. "/Game/AntiVirusSquad". Defaults to "/Game".'),
+      pathPrefix: z.string().optional().describe('Scope the scan, e.g. "/Game/ExampleProject". Defaults to "/Game".'),
     },
   },
   async ({ variable: variableRaw, variableName, pathPrefix }) => {
@@ -4137,8 +4137,8 @@ register(
       "**Ask before casting to something in a networked game.** A GameMode exists only on the server, so a cast to " +
       "one from a PlayerController, Pawn, GameState or widget fails on every client - silently, with every node " +
       "after the cast never running. " +
-      "Answering this by name would be a guess: a project's GameModes are often called things like AVSBaseGameMode " +
-      "or GM_Gameplay, and something called GameModeHelperWidget is not a GameMode at all.",
+      "Answering this by name would be a guess: a project's GameModes are often called things like ExampleBaseGameMode " +
+      "or GM_Example, and something called GameModeHelperWidget is not a GameMode at all.",
     inputSchema: {
       className: z
         .string()
@@ -4152,8 +4152,8 @@ register(
       } catch (err) {
         // The C++ spelling, against a plugin that does not know it yet.
         //
-        // UClass::GetName() carries no prefix, so `ACharacter` and `AAVSGameState` fail while
-        // `Character` and `AVSGameState` work. The bridge strips prefixes now, but the plugin inside
+        // UClass::GetName() carries no prefix, so `ACharacter` and `AExampleGameState` fail while
+        // `Character` and `ExampleGameState` work. The bridge strips prefixes now, but the plugin inside
         // a running editor is routinely older than this server - and find_source hands back exactly
         // those prefixed names, so the two tools would disagree about the same class until a rebuild.
         //
@@ -5017,7 +5017,7 @@ register(
       "Ranks a graph into left-to-right columns so wires point forward, minimises crossings, straightens chains " +
       "onto one row, and by default boxes each chain under its event's name.\n\n" +
       "**Only on a graph you built yourself.** It relays out the WHOLE graph and comment boxes do NOT move with the " +
-      "nodes they hold - here it left GM_Gameplay with eleven boxes naming systems that had moved out from under " +
+      "nodes they hold - here it left GM_Example with eleven boxes naming systems that had moved out from under " +
       "them, damage no compile shows and geometry cannot undo. On anyone else's graph do not run it at all: " +
       "unreal_build_graph already places what it adds, beside what it connects to.",
     inputSchema: {
@@ -5839,8 +5839,8 @@ register(
       path: z.string().describe('Blueprint path; /Game/UI/BP_Foo and /Game/UI/BP_Foo.BP_Foo both work.'),
       functionName: z
         .string()
-        .describe('Current name, exactly as it is - e.g. "OnRep_VacuumDragged " with its trailing space.'),
-      newName: z.string().describe('New name, e.g. "OnRep_VacuumDragged".'),
+        .describe('Current name, exactly as it is - e.g. "OnRep_SiphonDragged " with its trailing space.'),
+      newName: z.string().describe('New name, e.g. "OnRep_SiphonDragged".'),
       save: z.boolean().optional().describe("Save afterwards. Defaults to true; an unsaved rename reverts on restart."),
     },
   },
@@ -6874,13 +6874,13 @@ register(
       "mapping context.\n\n" +
       "Pair it with unreal_watch_runtime: start watching, press, read.\n\n" +
       "**Holds STACK.** A second action joins the first rather than replacing it, which is what a second finger " +
-      "does - so aim-then-fire, sprint-then-jump and aim-then-vacuum are testable. That matters more than it " +
+      "does - so aim-then-fire, sprint-then-jump and aim-then-siphon are testable. That matters more than it " +
       "sounds: an ability gated on another input being down could not be exercised at all while one hold " +
       "replaced the last, and it failed silently, looking exactly like an ability that does not work. Each hold " +
       "is capped at 30 seconds, so nothing can be left down forever.\n\n" +
       "`release` with an inputAction lets go of that one; `release` without one lets go of everything.",
     inputSchema: {
-      inputAction: z.string().describe('The InputAction, e.g. "IA_Vacuum" or a full path. Find them with unreal_list_assets className=InputAction.'),
+      inputAction: z.string().describe('The InputAction, e.g. "IA_Siphon" or a full path. Find them with unreal_list_assets className=InputAction.'),
       seconds: z.number().optional().describe("Hold it this long. Omit for a single frame - a tap. Capped at 30."),
       value: z.number().optional().describe("Magnitude. Default 1. For an Axis action this is how far; for a Boolean anything non-zero is pressed."),
       world: z.string().optional().describe('Which running world to press in - "Authority" or "Client0", as unreal_watch_runtime labels them. Omit for all of them.'),
@@ -6932,7 +6932,7 @@ register(
         .describe("How long to let the game run while sampling. Default 20. Sampling happens on the editor tick, so this has to be real time."),
       press: z
         .object({
-          inputAction: z.string().describe('The InputAction to hold, e.g. "IA_Vacuum".'),
+          inputAction: z.string().describe('The InputAction to hold, e.g. "IA_Siphon".'),
           seconds: z.number().optional().describe("How long to hold it. Default 5."),
           world: z.string().optional().describe('Which world to press in - "Authority" or "Client0". Omit for all.'),
         })
@@ -8212,7 +8212,7 @@ register(
       symbol,
       // Say WHICH name this was found under when it was not the one asked for. The whole reason the
       // retry exists is that the caller did not know the C++ spelling - the editor and every
-      // Blueprint's parentClass call it AVSGameState, and the class is AAVSGameState - so finding
+      // Blueprint's parentClass call it ExampleGameState, and the class is AExampleGameState - so finding
       // the file without handing back the real name only half solves it.
       ...(foundAs
         ? {
@@ -8653,7 +8653,7 @@ register(
       pathPrefix: z
         .string()
         .optional()
-        .describe('Audit every blueprint under this folder instead of one, e.g. "/Game/AntiVirusSquad". Ranks them worst first.'),
+        .describe('Audit every blueprint under this folder instead of one, e.g. "/Game/ExampleProject". Ranks them worst first.'),
       includeClean: z
         .boolean()
         .optional()
@@ -8683,7 +8683,7 @@ register(
       // the reviewer had to be guessed, and two of them were guessed wrong.
       //
       // The sweep answers both. Measured over 148 graphs: 85 clean, wire p90 clustered at 400-900,
-      // and GM_Gameplay alone at 2840 with 44 long wires. No single review could show that, and the
+      // and GM_Example alone at 2840 with 44 long wires. No single review could show that, and the
       // outlier is the only graph in the project actually worth rewriting.
       if (pathPrefix) {
         const listed = await bridge.send<{ blueprints?: Array<{ path?: string }> }>("list_blueprints", { pathPrefix });
@@ -8736,7 +8736,7 @@ register(
             for (const f of rep.findings) faults[f.kind] = (faults[f.kind] ?? 0) + 1;
             for (const [k, v] of Object.entries(faults)) totals[k] = (totals[k] ?? 0) + v;
             // Findings are not the number anyone acts on. One unboxed finding can carry several
-            // ready-to-draw boxes - GM_Gameplay's three carry thirteen - and 39 of the project's 100
+            // ready-to-draw boxes - GM_Example's three carry thirteen - and 39 of the project's 100
             // carry none at all. Reporting only the finding count invites reading it as coverage,
             // which is exactly the mistake made when "99 boxes" was repeated as "99 of 100
             // clusters": that was boxes divided by findings, and the real coverage is 61 of 100.
@@ -8794,7 +8794,7 @@ register(
         // Ranked by the WORST fault present, then by the weighted total.
         //
         // Summing alone is still counting: five half-overlaps scored 200 and put BP_Player above
-        // GM_Gameplay's relayout at 100, and that is the wrong way round. An overlap is recoverable
+        // GM_Example's relayout at 100, and that is the wrong way round. An overlap is recoverable
         // by dragging a box; a relayout moved every node and destroyed the only record of which box
         // owned what. One unrecoverable fault outranks five recoverable ones, however many.
         const worstFault = (r: { faults: Record<string, number> }) =>
@@ -9173,7 +9173,7 @@ register(
       "they define the contracts the rest obey.\n\n" +
       "An empty result is informative: it means the system genuinely is not there, or is named something else.",
     inputSchema: {
-      query: z.string().optional().describe('The concept, in the project\'s own words, e.g. "health", "inventory", "vacuum". Try one word first; narrow only if the map is truncated.'),
+      query: z.string().optional().describe('The concept, in the project\'s own words, e.g. "health", "inventory", "siphon". Try one word first; narrow only if the map is truncated.'),
       /** Ten tools spell this `match`. See the note on unreal_search_project. */
       match: z.string().optional().describe("Same as `query`."),
       maxAssets: z.number().optional().describe("Cap on assets in the map. Defaults to 25. Raise it if the map reports being truncated."),
@@ -9194,7 +9194,7 @@ register(
 
       // The prose form is the answer by default, and the structure is opt-in.
       //
-      // Measured on a real project: mapping its vacuum system is 4,370 tokens as structure and 523
+      // Measured on a real project: mapping its siphon system is 4,370 tokens as structure and 523
       // as prose - the same 8x that made `explain_graph` worth having. The structured form is not
       // more accurate, it is the same facts with the field names repeated once per asset, and a
       // caller that needs exact paths can ask for it.

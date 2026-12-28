@@ -50,8 +50,8 @@ export interface LivenessResult {
   /**
    * Where the dead graphs are concentrated, worst first.
    *
-   * The useful unit is the Blueprint, not the graph. "GS_Gameplay.ShowCountdown" is a name;
-   * "GS_Gameplay: 15 of 26 uncalled" is a system that was replaced, and the second is what somebody
+   * The useful unit is the Blueprint, not the graph. "GS_Example.ShowCountdown" is a name;
+   * "GS_Example: 15 of 26 uncalled" is a system that was replaced, and the second is what somebody
    * acts on. A ratio also carries its own confidence: one uncalled helper in forty is ordinary
    * housekeeping, and fifteen in twenty-six is not.
    */
@@ -61,8 +61,8 @@ export interface LivenessResult {
    *
    * It was built, measured, and removed. The idea was that one name dead in several places names a
    * replaced FEATURE rather than a graph, and on this project two entries did exactly that -
-   * CountdownUpdated and PlayerJoined, each uncalled across GM_Gameplay, GM_TutGameplay, GS_Gameplay
-   * and GS_TutGameplay.
+   * CountdownUpdated and PlayerJoined, each uncalled across GM_Example, GM_Tutorial, GS_Example
+   * and GS_Tutorial.
    *
    * The other four were engine-called overrides. BP_GetDesiredFocusTarget appeared in eleven
    * unrelated widgets, GetPrimaryGamepadFocusWidget in five, GetPressProgress in four: all CommonUI
@@ -70,8 +70,8 @@ export interface LivenessResult {
    * tell a C++ override from an abandoned function, so the signal was mostly noise presented as the
    * strongest thing in the reply, which is the worst combination available.
    *
-   * The per-Blueprint ratio below already surfaces what the good entries pointed at: GS_Gameplay and
-   * GS_TutGameplay are near the top of it on their own.
+   * The per-Blueprint ratio below already surfaces what the good entries pointed at: GS_Example and
+   * GS_Tutorial are near the top of it on their own.
    */
 }
 
@@ -206,7 +206,7 @@ export function findDeadGraphs(graphs: LivenessGraph[]): LivenessResult {
   // Sorting purely by ratio put "W_ExperienceList: 3 of 4" and "W_ChangeLog_Item: 2 of 3" at the top
   // of the real project - Lyra sample widgets whose handful of graphs are CommonUI overrides the
   // framework calls and no node does. Three quarters of four graphs is not evidence of anything.
-  // With the floor in place the list is GS_TutGameplay 13 of 19, GS_Gameplay 15 of 26, WBP_HUD 8 of
+  // With the floor in place the list is GS_Tutorial 13 of 19, GS_Example 15 of 26, WBP_HUD 8 of
   // 14: actual systems, in the project's own code.
   const ENOUGH_GRAPHS_TO_MEAN_SOMETHING = 8;
 

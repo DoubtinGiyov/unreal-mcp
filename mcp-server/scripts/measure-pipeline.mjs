@@ -21,7 +21,7 @@ import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const BP = "/Game/AntiVirusSquad/_TEMP_PipelineCheck";
+const BP = "/Game/ExampleProject/_TEMP_PipelineCheck";
 const KISMET = "/Script/Engine.KismetSystemLibrary";
 
 const call = (tool, args) => {

@@ -1,7 +1,7 @@
 // Take what one tool returns and hand it, unmodified, to the tool that consumes it.
 //
 // Every defect this trial exists for has the same shape: two tools that each work, describing the
-// same thing differently. find_source returned `AAVSGameState` and describe_class refused it.
+// same thing differently. find_source returned `AExampleGameState` and describe_class refused it.
 // list_variables printed `object:SkeletalMesh[]` and its own `match` could not find it. A read said
 // `type: "Object", subType: "..."` and the write wanted `object:...`. None of those is visible in a
 // single call, in a token measurement, or in a unit test with a fixture - only in the join.
@@ -250,7 +250,7 @@ try {
   console.log("");
   console.log("find_source -> describe_class (the join that was actually broken)");
   // A model reads a Blueprint, sees a native parentClass, asks where it is declared, then asks what
-  // it offers. find_source answers with the C++ spelling - AAVSGameState - and describe_class
+  // it offers. find_source answers with the C++ spelling - AExampleGameState - and describe_class
   // refused it, because UClass::GetName() carries no prefix. Both tools were right on their own.
   const listed = await call("unreal_list_blueprints", { maxResults: 400 });
   const nativeParents = [...new Set((listed.blueprints ?? []).map((x) => x.parentClass).filter((n) => n && !/_C$/.test(n)))];

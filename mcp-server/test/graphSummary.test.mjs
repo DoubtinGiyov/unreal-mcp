@@ -109,7 +109,7 @@ test("a match that finds nothing is empty and honest, not the whole graph", () =
 });
 
 test("a filtered read carries the nodes its matches are wired to", () => {
-  // The failure this prevents: match "Kronos Match", get back a node whose wiring reads
+  // The failure this prevents: match "Example Match", get back a node whose wiring reads
   // `in HostParams <- BE59B028.ReturnValue`, and BE59B028 is not in the reply. The link cannot be
   // followed, so the filter that was supposed to save a call has cost one instead.
   const result = capGraphSummary({
@@ -117,18 +117,18 @@ test("a filtered read carries the nodes its matches are wired to", () => {
       {
         id: "AAAA1111",
         type: "K2Node_CallFunction",
-        title: "Create Kronos Match",
+        title: "Create Example Match",
         connectedPins: [{ pin: "HostParams", direction: "in", linkedTo: [{ node: "BBBB2222", pin: "ReturnValue" }] }],
       },
       {
         id: "BBBB2222",
         type: "K2Node_CallFunction",
-        title: "Make Kronos Host Params",
+        title: "Make Example Host Params",
         connectedPins: [{ pin: "ReturnValue", direction: "out", linkedTo: [{ node: "AAAA1111", pin: "HostParams" }] }],
       },
       { id: "CCCC3333", type: "K2Node_CallFunction", title: "Print String", connectedPins: [] },
     ],
-  }, { match: "Kronos Match" });
+  }, { match: "Example Match" });
 
   assert.equal(result.matched, 1);
   assert.equal(result.neighbours, 1);
@@ -146,23 +146,23 @@ test("a neighbour is labelled and carries no wiring of its own", () => {
       {
         id: "AAAA1111",
         type: "K2Node_CallFunction",
-        title: "Create Kronos Match",
+        title: "Create Example Match",
         connectedPins: [{ pin: "HostParams", direction: "in", linkedTo: [{ node: "BBBB2222", pin: "ReturnValue" }] }],
       },
       {
         id: "BBBB2222",
         type: "K2Node_CallFunction",
-        title: "Make Kronos Host Params",
+        title: "Make Example Host Params",
         connectedPins: [{ pin: "Playlist", direction: "in", linkedTo: [{ node: "DDDD4444", pin: "out" }] }],
       },
       { id: "DDDD4444", type: "K2Node_VariableGet", title: "Get Playlist", connectedPins: [] },
     ],
-  }, { match: "Create Kronos" });
+  }, { match: "Create Example" });
 
   const near = result.nodes.find((n) => n.id === "BBBB2222");
   assert.equal(near.neighbour, true);
   assert.equal(near.pins, undefined, "a neighbour carries no pins");
-  assert.equal(near.title, "Make Kronos Host Params", "but it carries the title, which is the point");
+  assert.equal(near.title, "Make Example Host Params", "but it carries the title, which is the point");
   assert.ok(!result.nodes.some((n) => n.id === "DDDD4444"), "and it stops at one hop");
 });
 

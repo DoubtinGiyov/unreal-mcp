@@ -101,8 +101,8 @@ test("a trailing slash is a folder spelling of the same asset", () => {
 test("filesystem paths are still untouched", () => {
   // compile_cpp takes a FILESYSTEM path in a parameter also called `path`. Rewriting it would break
   // the one tool that compiles C++, and none of the new rules may reach it.
-  assert.equal(toObjectPath("M:/Proj/Source/Foo.cpp"), "M:/Proj/Source/Foo.cpp");
-  assert.equal(toObjectPath("Source/AntiVirusSquad/Foo.cpp"), "Source/AntiVirusSquad/Foo.cpp");
+  assert.equal(toObjectPath("D:/Proj/Source/Foo.cpp"), "D:/Proj/Source/Foo.cpp");
+  assert.equal(toObjectPath("Source/ExampleProject/Foo.cpp"), "Source/ExampleProject/Foo.cpp");
   assert.equal(toObjectPath("C:\Proj\Foo.cpp"), "C:\Proj\Foo.cpp");
 });
 

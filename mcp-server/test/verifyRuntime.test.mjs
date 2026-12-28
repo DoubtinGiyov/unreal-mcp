@@ -63,10 +63,10 @@ test("a value that never moved while a key was held is called out", () => {
       { watch: "BP_Player.Charge", role: "Authority", first: "0", last: "0", changed: false },
       { watch: "BP_Player.Charge", role: "Client0", first: "0", last: "0", changed: false },
     ],
-    "IA_Vacuum"
+    "IA_Siphon"
   );
   assert.equal(verdict.agreement[0].moved, false);
-  assert.match(verdict.verdict, /never moved at any point while "IA_Vacuum" was held/);
+  assert.match(verdict.verdict, /never moved at any point while "IA_Siphon" was held/);
 });
 
 test("a value that moved during the hold reads as working, even if it returned to rest", () => {
@@ -75,9 +75,9 @@ test("a value that moved during the hold reads as working, even if it returned t
       { watch: "BP_Player.Charge", role: "Authority", first: "0", last: "0", changed: true },
       { watch: "BP_Player.Charge", role: "Client0", first: "0", last: "0", changed: true },
     ],
-    "IA_Vacuum"
+    "IA_Siphon"
   );
   assert.equal(verdict.agreement[0].moved, true);
-  assert.match(verdict.verdict, /moved while "IA_Vacuum" was held/);
+  assert.match(verdict.verdict, /moved while "IA_Siphon" was held/);
   assert.doesNotMatch(verdict.verdict, /never moved/);
 });

@@ -4,8 +4,8 @@
  * Everything else in this project reads the graph. This reads what the engine said while the game
  * was actually running, which is the only place a whole class of Unreal bug ever appears:
  *
- *     Blueprint Runtime Error: "Accessed None trying to read (real) property VacuumableComp
- *     in BP_BaseCharacter_C". Node: RemovePlayer Graph: EventGraph Blueprint: BP_Player
+ *     Blueprint Runtime Error: "Accessed None trying to read (real) property SiphonableComp
+ *     in BP_ExampleCharacter_C". Node: RemovePlayer Graph: EventGraph Blueprint: BP_Player
  *
  * Nothing static can find that. The reference is valid in the editor, the cast compiles, and the
  * node is wired correctly - it is null at runtime because of when it runs, or because it was only

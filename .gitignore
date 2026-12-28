@@ -3,6 +3,11 @@ mcp-server/node_modules/
 mcp-server/dist/
 npm-debug.log*
 
+# Per-machine engine and project paths for build-engines.mjs. Copy
+# mcp-server/build-targets.example.json to build-targets.json and edit it; the real one never goes
+# in the repo, because "the engine on my machine is at X" is a fact about one machine.
+mcp-server/build-targets.json
+
 # Unreal Engine build artifacts (plugin source is committed, build output is not)
 UnrealMCPBridge/Binaries/
 UnrealMCPBridge/Intermediate/

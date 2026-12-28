@@ -7,9 +7,9 @@
 // conclude the opposite of the truth. Measured across four tools before this was fixed:
 //
 //   list_blueprints         "shop upgrade"   0     "ShopUpgrade"   7
-//   list_variables          "vacuum charge"  0     "VacuumCharge"  3
-//   read_blueprint_summary  "vacuum charge"  0     "VacuumCharge"  5 nodes
-//   explain_graph           "vacuum charge"  0     "VacuumCharge"  2 chains
+//   list_variables          "siphon charge"  0     "SiphonCharge"  3
+//   read_blueprint_summary  "siphon charge"  0     "SiphonCharge"  5 nodes
+//   explain_graph           "siphon charge"  0     "SiphonCharge"  2 chains
 //
 // matchTerms.ts is the fix: split on whitespace, require every term, in any order. It is a strict
 // superset, so converting a filter can never lose a result that the substring test would have found.

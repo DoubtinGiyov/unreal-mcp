@@ -10,16 +10,16 @@
  *
  * Measured across this project's five GameModes:
  *
- *   GM_Gameplay              pawn BP_Player                 GS GS_PlacementManager
+ *   GM_Example              pawn BP_Player                 GS GS_ExampleManager
  *   GM_Lobby                 pawn BP_Player                 GS GS_Lobby
  *   BP_FirstPersonGameMode   pawn BP_FirstPersonCharacter   GS (engine default)
- *   GM_TutGameplay           pawn (engine default)          GS GS_PlacementManager
- *   GM_MainMenu              pawn (engine default)          GS (engine default)
+ *   GM_Tutorial           pawn (engine default)          GS GS_ExampleManager
+ *   GM_Menu              pawn (engine default)          GS (engine default)
  *
- * Two have no pawn and only one is a defect. `GM_MainMenu` is a menu: it has no gameplay, no project
+ * Two have no pawn and only one is a defect. `GM_Menu` is a menu: it has no gameplay, no project
  * GameState, and nothing to possess. Flagging it would be the noise this project keeps removing.
  *
- * The discriminator is the GameMode's OWN other choices. `GM_TutGameplay` picks a project GameState -
+ * The discriminator is the GameMode's OWN other choices. `GM_Tutorial` picks a project GameState -
  * so it has replicated match state and is running real gameplay - and then leaves the pawn at the
  * engine's. That inconsistency is inside one asset, which is what makes it evidence rather than a
  * guess about intent.

@@ -9,12 +9,12 @@ const fn = (id, x, y, next) => ({ id, title: id, type: "CallFunction", x, y, pin
 const unboxed = (r) => r.findings.filter((f) => f.kind === "unboxed");
 
 test("a function's whole body is not reported as an unboxed system", () => {
-  // Auditing function graphs for the first time produced "62 nodes starting at GetVacuumableObject
+  // Auditing function graphs for the first time produced "62 nodes starting at GetSiphonableObject
   // are in no comment box" - a cluster rooted at the FunctionEntry, covering the entire graph.
   // Boxing all of it and naming it after the function says nothing the graph's own name does not.
   const nodes = [
     box("anchor", -9000, -9000, 100, 100, "Anchor"),
-    entry("GetVacuumableObject", 0, 0, "a"),
+    entry("GetSiphonableObject", 0, 0, "a"),
     fn("a", 300, 0, "b"), fn("b", 600, 0, "c"), fn("c", 900, 0),
   ];
   assert.deepEqual(unboxed(reviewLayout(nodes)), []);
@@ -24,7 +24,7 @@ test("a fragment inside a function graph is still reported", () => {
   // Only the cluster that IS the function is skipped. Parts of it worth naming are not.
   const nodes = [
     box("anchor", -9000, -9000, 100, 100, "Anchor"),
-    entry("VaccumObjects", 0, 0, "a"),
+    entry("SiphonObjects", 0, 0, "a"),
     fn("a", 300, 0, "b"), fn("b", 600, 0, "c"), fn("c", 900, 0),
     // A separate island, far away, wired to nothing in the main chain.
     fn("x", 9000, 5000, "y"), fn("y", 9300, 5000),

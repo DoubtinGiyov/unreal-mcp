@@ -6,30 +6,30 @@ import { findUncalledParentEvents } from "../dist/parentCalls.js";
 const chain = (entry, steps) => ({ entry, steps, nodeIds: steps.map((_, i) => `${entry}-${i}`) });
 
 /** The real one, reduced. */
-const vacuumCase = (childTitles) => ({
+const siphonCase = (childTitles) => ({
   blueprint: "BP_Player",
-  parentBlueprint: "BP_BaseCharacter",
+  parentBlueprint: "BP_ExampleCharacter",
   graph: "EventGraph",
   childChains: [chain("Event BeginPlay", ["Sequence", "Switch Has Authority", "SetMoveSpeed"])],
   childNodeTitles: childTitles,
-  parentChains: [chain("Event BeginPlay", ["Add Component by Class", "Set VacuumableComp"])],
+  parentChains: [chain("Event BeginPlay", ["Add Component by Class", "Set SiphonableComp"])],
 });
 
 test("an overridden BeginPlay with no Parent call is reported, with what it skips", () => {
-  // VacuumableComp was null on every player on every machine, and the log filled with "Accessed
+  // SiphonableComp was null on every player on every machine, and the log filled with "Accessed
   // None" 54 times a session. Nothing about the child's graph looked wrong.
-  const found = findUncalledParentEvents(vacuumCase(["Event BeginPlay", "Sequence", "SetMoveSpeed"]));
+  const found = findUncalledParentEvents(siphonCase(["Event BeginPlay", "Sequence", "SetMoveSpeed"]));
   assert.equal(found.length, 1);
   assert.match(found[0].message, /never calls Parent: BeginPlay/);
   // Naming what is skipped is the point: it is the sentence a human needs to judge the override.
-  assert.match(found[0].message, /Add Component by Class -> Set VacuumableComp/);
+  assert.match(found[0].message, /Add Component by Class -> Set SiphonableComp/);
 });
 
 test("a child that does call the parent is left alone", () => {
   // The parent call is IN the chain, which is what "does call the parent" means. This fixture used
   // to put it only in the node-title list and passed anyway, which is the bug below.
   const found = findUncalledParentEvents({
-    ...vacuumCase(["Event BeginPlay", "Parent: BeginPlay", "SetMoveSpeed"]),
+    ...siphonCase(["Event BeginPlay", "Parent: BeginPlay", "SetMoveSpeed"]),
     childChains: [chain("Event BeginPlay", ["Parent: BeginPlay", "Switch Has Authority", "SetMoveSpeed"])],
   });
   assert.deepEqual(found, []);
@@ -39,7 +39,7 @@ test("the parent call counts wherever it sits, not only in the same chain", () =
   // A child may route the parent call through a Sequence pin or another branch entirely, and that
   // is still a call. What matters is that some chain reaches it - not which one.
   const found = findUncalledParentEvents({
-    ...vacuumCase(["Event BeginPlay", "Parent: BeginPlay"]),
+    ...siphonCase(["Event BeginPlay", "Parent: BeginPlay"]),
     childChains: [chain("Event BeginPlay", ["Sequence"]), chain("Event BeginPlay", ["Parent: BeginPlay"])],
   });
   assert.deepEqual(found, []);
@@ -55,7 +55,7 @@ test("a parent call nothing runs is not a parent call", () => {
   // Found by building unreal_call_parent_function, which had the identical bug in its own
   // "is it already there" check.
   const found = findUncalledParentEvents({
-    ...vacuumCase(["Event BeginPlay", "Parent: BeginPlay", "SetMoveSpeed"]),
+    ...siphonCase(["Event BeginPlay", "Parent: BeginPlay", "SetMoveSpeed"]),
     childChains: [chain("Event BeginPlay", ["Switch Has Authority", "SetMoveSpeed"])],
   });
   assert.equal(found.length, 1, "an orphaned parent call must not suppress the finding");
@@ -116,29 +116,29 @@ test("EndPlay counts too, because cleanup that never runs leaks quietly", () => 
 });
 
 test("a child that reads what the parent sets is called a real bug, plainly", () => {
-  // The BP_Player case, worked by hand on a real game: BP_BaseCharacter's BeginPlay is the only
-  // place VacuumableComp is set, and BP_Player reads it and calls two functions on it. That is
+  // The BP_Player case, worked by hand on a real game: BP_ExampleCharacter's BeginPlay is the only
+  // place SiphonableComp is set, and BP_Player reads it and calls two functions on it. That is
   // decisive - the component is None on the player and those calls silently do nothing.
   const [finding] = findUncalledParentEvents({
     blueprint: "BP_Player",
-    parentBlueprint: "BP_BaseCharacter",
+    parentBlueprint: "BP_ExampleCharacter",
     graph: "EventGraph",
   graph: "EventGraph",
     childChains: [{ entry: "Event BeginPlay", steps: ["Sequence", "Switch Has Authority"], nodeIds: [] }],
-    childNodeTitles: ["Event BeginPlay", "Get VacuumableComp", "Parent: Tick"],
-    parentChains: [{ entry: "Event BeginPlay", steps: ["Add Component by Class", "Set VacuumableComp"], nodeIds: [] }],
+    childNodeTitles: ["Event BeginPlay", "Get SiphonableComp", "Parent: Tick"],
+    parentChains: [{ entry: "Event BeginPlay", steps: ["Add Component by Class", "Set SiphonableComp"], nodeIds: [] }],
   });
   assert.ok(finding, "the finding must still fire");
-  assert.match(finding.observed, /VacuumableComp/);
+  assert.match(finding.observed, /SiphonableComp/);
   assert.match(finding.observed, /real bug/i);
 });
 
 test("a child that reads none of it is flagged as possibly deliberate", () => {
-  // The PC_Gameplay case: PC_Base's BeginPlay creates the root layout widget, and no child reads
+  // The PC_Example case: PC_Base's BeginPlay creates the root layout widget, and no child reads
   // MyRootLayout. Adding the parent call there could create a second widget, so the same check must
   // reach the opposite recommendation on the same shape of evidence.
   const [finding] = findUncalledParentEvents({
-    blueprint: "PC_Gameplay",
+    blueprint: "PC_Example",
     parentBlueprint: "PC_Base",
     graph: "EventGraph",
     childChains: [{ entry: "Event BeginPlay", steps: ["Delay", "SetupAudio"], nodeIds: [] }],
@@ -151,13 +151,13 @@ test("a child that reads none of it is flagged as possibly deliberate", () => {
 });
 
 test("a parent that sets things nobody reads is not treated as a missing call", () => {
-  // The real case this came from: PC_Lobby, PC_Gameplay and PC_MainMenu all skip PC_Base's
+  // The real case this came from: PC_Lobby, PC_Example and PC_Menu all skip PC_Base's
   // BeginPlay, and following the old advice would have been wrong in all three. What that chain
   // sets is MyRootLayout - written once, read by nothing across 181 Blueprints - and the function
   // that would consume it has one call site, itself dead. A replaced UI system, not a missing call.
   // Adding the parent call there does not fix a bug; it puts an unused widget back on screen.
   const findings = findUncalledParentEvents({
-    blueprint: "PC_Gameplay",
+    blueprint: "PC_Example",
     parentBlueprint: "PC_Base",
     graph: "EventGraph",
     childChains: [chain("Event BeginPlay", ["Delay", "Get ShopWidget"])],

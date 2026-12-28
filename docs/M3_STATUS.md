@@ -11,7 +11,7 @@ Last updated: 2026-08-07
 
 - **The persistent, incrementally-updated project index compiles successfully against
   the real stock UE 5.8 install**, verified the same two ways as M1/M2 (isolated
-  `RunUAT BuildPlugin` + direct build against `AntiVirusSquadUE58`). Both succeeded on
+  `RunUAT BuildPlugin` + direct build against `ExampleProject`). Both succeeded on
   the **first attempt**, despite this milestone touching the riskiest new API surface
   yet: `IAssetRegistry`'s `OnAssetAdded`/`OnAssetRemoved`/`OnAssetRenamed`/
   `OnAssetUpdated`/`OnFilesLoaded` delegates, `GetReferencers`/`GetDependencies`, and
@@ -26,7 +26,7 @@ Last updated: 2026-08-07
   the user's actual stated problem, losing track of what's connected to what across a
   large project. The index's *shape* is provably correct (compiles, round-trips JSON
   correctly); whether `RebuildFull()` actually produces sensible data for
-  `AntiVirusSquadUE58`'s real content, and whether the AssetRegistry delegates actually
+  `ExampleProject`'s real content, and whether the AssetRegistry delegates actually
   fire and keep it fresh as the user edits, is **completely unverified** pending that one
   manual step. See "Manual steps" below for exactly how to check this first.
 
@@ -34,8 +34,8 @@ Last updated: 2026-08-07
 
 ### C++ plugin: project index (`MCPProjectIndex.h`/`.cpp`, new files)
 
-Location (source of truth): `F:\!Projects\UnrealMCP\UnrealMCPBridge\Source\UnrealMCPBridge\`
-Deployed/build copy: `A:\UnrealProjects\AntiVirusSquadUE58\Plugins\UnrealMCPBridge\`
+Location (source of truth): `<repo>/UnrealMCPBridge\Source\UnrealMCPBridge\`
+Deployed/build copy: `<Project>\Plugins\UnrealMCPBridge\`
 
 `FMCPProjectIndex` is a singleton owned by `FUnrealMCPBridgeModule` (`Initialize()` in
 `StartupModule`, `Shutdown()` in `ShutdownModule`; see `UnrealMCPBridgeModule.cpp`).
@@ -87,7 +87,7 @@ New commands in `MCPCommandHandler.cpp` (dispatch-only; all real logic lives in
   this out explicitly: both the TCP server's tick and the AssetRegistry's delegates fire
   on the game thread, so `Entries` needs no locking.
 - Same build-verification bar: isolated `RunUAT BuildPlugin` + direct build against the
-  real `AntiVirusSquadUE58.uproject`, both required and both run this session.
+  real `ExampleProject.uproject`, both required and both run this session.
 
 ### MCP server: 3 new tools + optional enrichment stage
 
@@ -117,7 +117,7 @@ have a `summary`.
 1. **Isolated plugin package build** (`RunUAT BuildPlugin`): `Result: Succeeded`,
    `BUILD SUCCESSFUL`, first attempt.
 2. **Direct build against the real project** (`UnrealBuildTool` against
-   `AntiVirusSquadUE58.uproject`): `Result: Succeeded`, exit code 0, ~92s (incremental:
+   `ExampleProject.uproject`): `Result: Succeeded`, exit code 0, ~92s (incremental:
    recompiled `Module.UnrealMCPBridge.cpp`, `MCPCommandHandler.cpp`, `MCPProjectIndex.cpp`
    [new], `UnrealMCPBridgeModule.cpp`, relinked). Updated
    `UnrealEditor-UnrealMCPBridge.dll` is live in the project's
@@ -157,7 +157,7 @@ drive:
 - **The index has never actually been built from real data.** `RebuildFull()` compiles
   and its logic is a straightforward extension of already-compiling M1/M2 code (same
   `StaticLoadObject`, same `GetAllGraphs`, same `NewVariables` iteration used
-  elsewhere), but whether it produces sensible output for `AntiVirusSquadUE58`'s actual
+  elsewhere), but whether it produces sensible output for `ExampleProject`'s actual
   content (correct function param/return types via `FProperty::GetCPPType()`, correct
   interface names, a folder breakdown that actually reflects the project's structure)
   is unverified. `FProperty::GetCPPType()` in particular can produce verbose/unexpected
@@ -192,7 +192,7 @@ drive:
 
 ## Manual steps required from the user (do these in order)
 
-1. **Open `AntiVirusSquadUE58.uproject` in UE 5.8.** All three milestones' plugin code
+1. **Open `ExampleProject.uproject` in UE 5.8.** All three milestones' plugin code
    has been compiled directly into the project already, so no first-compile prompt is
    expected.
 2. **Confirm the bridge is listening** (same check as M1/M2): Output Log should show

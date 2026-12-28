@@ -5,7 +5,7 @@ import { reviewGraph } from "../dist/quality.js";
 
 // The rubber-banding check, built from the shape that actually caused it.
 //
-// BP_BaseCharacter's DraggedByVacuum applied Add Force to the CharacterMovementComponent behind a
+// BP_ExampleCharacter's DraggedBySiphon applied Add Force to the CharacterMovementComponent behind a
 // Has Authority gate. CharacterMovement is client-predicted and server-corrected, so a force only
 // the server applies is a disagreement by construction: the client never predicts it, the server
 // insists on it, and the correction is what the player sees.

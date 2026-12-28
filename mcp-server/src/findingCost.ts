@@ -90,7 +90,7 @@ export const FINDING_COST: Record<string, number> = {
   // names them "then"/"else". Renamed rather than repaired, because repairing it as written meant
   // reporting 147 of 254 Branches. This one fires only when a Branch's two arms reach the same node,
   // which is never correct: the condition is computed and discarded, so a guard that was written is
-  // not guarding. Runtime-confirmed on BP_FireWall.TakeDamage, 40 null reads a session.
+  // not guarding. Runtime-confirmed on BP_ExampleActor.TakeDamage, 40 null reads a session.
   "branch-decides-nothing": 60,
   "tick-heavy": 55,
   "level-sweep-maybe-repeating": 50,

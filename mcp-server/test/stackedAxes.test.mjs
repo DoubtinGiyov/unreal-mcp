@@ -17,7 +17,7 @@ test("a compact Get sitting 32 directly under a node is not stacked", () => {
 test("two nodes 36 apart side by side ARE stacked", () => {
   // No Blueprint node is 36 wide, so this genuinely overlaps - and the square threshold of 40 only
   // caught it by accident.
-  assert.equal(stacked(reviewLayout([fn("Cast To AVS_GameInstance", 0, 0), fn("Branch", 36, 2)])).length, 1);
+  assert.equal(stacked(reviewLayout([fn("Cast To ExampleGameInstance", 0, 0), fn("Branch", 36, 2)])).length, 1);
 });
 
 test("a horizontal overlap the old square threshold missed is now caught", () => {

@@ -7,7 +7,7 @@
  * hand, one expensive read at a time, and it usually gives up and edits the first file it found -
  * which is how an agent breaks a working project.
  *
- * So this answers the question directly: given a concept ("health", "inventory", "the vacuum"),
+ * So this answers the question directly: given a concept ("health", "inventory", "the siphon"),
  * which assets make up that system, how are they connected, and in what order should they be read.
  *
  * The whole thing is built from cheap reads - the project index and the asset dependency graph -
@@ -21,8 +21,8 @@ import type { FindReferencesResult, ListBlueprintsResult, SearchProjectResult } 
 /**
  * Collapse a node's reasons into a sentence.
  *
- * Measured on a real project: mapping the vacuum system produced 3,396 tokens, and one asset alone
- * carried twenty-four reasons - sixteen of them "has variable <name> matching vacuum". That is the
+ * Measured on a real project: mapping the siphon system produced 3,396 tokens, and one asset alone
+ * carried twenty-four reasons - sixteen of them "has variable <name> matching siphon". That is the
  * same disease `explainGraph` was built to cure: a payload that is mostly repetition of its own
  * field names, priced per call, in front of a model that has to hold all of it at once.
  *
@@ -148,15 +148,15 @@ function nameOf(path: string): string {
  * `UpdateHealBar` and `EnergyRadialBar` all are, and all of them are genuine - this project really
  * does have bars.
  *
- * A derived form counts, and getting that wrong is the opposite failure. `GetVacuumable` IS part of
- * the vacuum system, and `BPI_Damageable` is how half of Unreal names an interface - a rule strict
+ * A derived form counts, and getting that wrong is the opposite failure. `GetSiphonable` IS part of
+ * the siphon system, and `BPI_Damageable` is how half of Unreal names an interface - a rule strict
  * enough to reject `Barrel` must still accept those. The distinguishing fact is not prefix-ness,
- * since "bar" is a prefix of "barrel" exactly as "vacuum" is a prefix of "vacuumable": it is that
+ * since "bar" is a prefix of "barrel" exactly as "siphon" is a prefix of "siphonable": it is that
  * `-able` is a suffix English actually uses to build a word from another, and `-rel` is not.
  *
  * So a word matches when it IS the concept, or the concept plus one of those suffixes. That first
  * version - concept, or concept + s/es - was caught by an existing test whose fixture contained
- * `GetVacuumable`, which is exactly the kind of name this must not lose.
+ * `GetSiphonable`, which is exactly the kind of name this must not lose.
  */
 const DERIVED_SUFFIXES = [
   "s", "es", "ed", "d", "ing", "er", "or", "able", "ible", "ion", "tion", "ment", "ness", "ful", "less", "y",
@@ -204,7 +204,7 @@ export function matchesAsWord(identifier: string, concept: string): boolean {
   for (let start = 0; start + wanted.length <= words.length; start += 1) {
     let all = true;
     for (let i = 0; i < wanted.length; i += 1) {
-      // The suffix rule applies only to the LAST word: GetVacuumable is the vacuum system, but
+      // The suffix rule applies only to the LAST word: GetSiphonable is the siphon system, but
       // "shopping upgrade" should not match ShopUpgrade through a suffix on the first word.
       const isLast = i === wanted.length - 1;
       const word = words[start + i];
@@ -232,7 +232,7 @@ function isProjectAsset(path: string): boolean {
  *
  * Found by asking the map a real question. "the countdown never shows up" returned, third and fourth
  * in the recommended reading order, two assets called **14** and **5** - real assets, at
- * /Game/ThirdParty/XP/14 and /5, pulled in because GM_Gameplay happens to reference them. Both are
+ * /Game/ThirdParty/XP/14 and /5, pulled in because GM_Example happens to reference them. Both are
  * Texture2D. A model following that reading order opens a texture before it opens BP_Player.
  *
  * Only applied to assets pulled in AS A DEPENDENCY. A material or a sound that matches the query by

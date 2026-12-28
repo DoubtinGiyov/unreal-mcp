@@ -15,7 +15,7 @@
  * A tool that under-reports is worse than one that fails: a failure gets retried, a confident "no"
  * gets believed. So these are asserted against the real Blueprints they were wrong about.
  *
- * Requires the AntiVirusSquad project open.
+ * Requires an editor open on the project under test.
  *   node scripts/trial-find-truth.mjs
  */
 import { startAndInitialize } from "./lib/mcpStdio.mjs";
@@ -40,7 +40,7 @@ const check = (label, pass, detail = "") => {
 // --- a variable written only by a spawn pin ---
 const ping = await call("unreal_trace_variable", {
   variableName: "PlayerWhoPlacedName",
-  pathPrefix: "/Game/AntiVirusSquad",
+  pathPrefix: "/Game/ExampleProject",
 });
 check(
   "a spawn-pin assignment counts as a write",
@@ -62,7 +62,7 @@ check(
 // replaced one wrong answer with the opposite one.
 const nonsense = await call("unreal_trace_variable", {
   variableName: "ThisVariableDoesNotExistAnywhere",
-  pathPrefix: "/Game/AntiVirusSquad",
+  pathPrefix: "/Game/ExampleProject",
 });
 check(
   "a name that exists nowhere is still reported as nowhere",
@@ -84,7 +84,7 @@ check(
 );
 
 // Real function graphs must keep being called functions.
-const fn = await call("unreal_search_project", { query: "DraggedByVacuum" });
+const fn = await call("unreal_search_project", { query: "DraggedBySiphon" });
 check(
   "a real function is still a function",
   (fn.hits ?? []).some((h) => h.kind === "function"),

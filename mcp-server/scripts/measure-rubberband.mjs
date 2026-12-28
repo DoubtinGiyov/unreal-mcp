@@ -32,7 +32,7 @@ const GAP = Number(valueOf("--gap", "600"));
 //
 // The person reporting this said the pull only misbehaves one way round, but the THROW misbehaves
 // both ways - so the throw is a separate code path and has to be measured separately. It is also
-// the path whose handler, VacuumPushed on BP_BaseCharacter, has nothing wired to it at all.
+// the path whose handler, SiphonPushed on BP_ExampleCharacter, has nothing wired to it at all.
 const THROW_AT = Number(valueOf("--throw-at", "0"));
 
 const server = await startAndInitialize({ UNREAL_MCP_PROFILE: "search" }, "rubberband");
@@ -97,16 +97,16 @@ if (LAG > 0) {
 await call("unreal_run_console_command", { command: "p.NetShowCorrections 1", world: "pie" });
 await sleep(500);
 
-// 4. Hold the vacuum and sample both worlds' idea of where the dragged pawn is.
+// 4. Hold the siphon and sample both worlds' idea of where the dragged pawn is.
 // Aim first, and KEEP it held.
 //
-// StartVaccum is gated on Can Aim, so the vacuum never starts unless aim is already down. While
-// press_input kept a single hold, pressing the vacuum released the aim that made it possible - so
-// this harness reported "nothing moved" about a vacuum that works, several times, with no error
+// StartSiphon is gated on Can Aim, so the siphon never starts unless aim is already down. While
+// press_input kept a single hold, pressing the siphon released the aim that made it possible - so
+// this harness reported "nothing moved" about a siphon that works, several times, with no error
 // anywhere. Holds stack now, which is what makes this line possible at all.
 await call("unreal_press_input", { inputAction: "IA_Aim", seconds: SECONDS + 2, world: "Authority" });
 await sleep(400);
-await call("unreal_press_input", { inputAction: "IA_Vacuum", seconds: SECONDS, world: "Authority" });
+await call("unreal_press_input", { inputAction: "IA_Siphon", seconds: SECONDS, world: "Authority" });
 
 const samples = [];
 let thrown = false;

@@ -198,7 +198,7 @@ test("a plan that finds an existing system asks whether it still runs", async ()
   // built carefully on top of code that was replaced and left on the canvas.
   //
   // Measured on the real project: "add a countdown before the wave starts" reports the countdown
-  // system across GM_Gameplay, GS_Gameplay and WBP_HUD and names ShowCountdown among the assets to
+  // system across GM_Example, GS_Example and WBP_HUD and names ShowCountdown among the assets to
   // read. Nothing anywhere calls ShowCountdown, UpdateCountdown or HideCountdown.
   const plan = await planFeature(fakeBridge(), "add a health bar");
   assert.ok(plan.existingSystems.length > 0, "the fixture must actually find something to extend");
@@ -225,7 +225,7 @@ test("a plural concept becomes the singular a project actually names things with
   // drop loot when they die", plan_feature examined the concept "enemie" - which on the real project
   // finds a different system entirely:
   //
-  //   enemie   BP_WaveSystem, BP_DummyTurret, GM_TutGameplay, BP_BaseCharacter, ...
+  //   enemie   BP_WaveSystem, BP_DummyTurret, GM_Tutorial, BP_ExampleCharacter, ...
   //   enemy    BP_BaseEnemy, BP_EnemyController, BP_FlyingEnemy, BPI_Enemy, BPI_EnemyInteractable
   //
   // The first is spawner bookkeeping - assets with a variable like RemainingEnemies. The second is

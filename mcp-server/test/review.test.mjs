@@ -167,16 +167,16 @@ const namedBridge = (graphNames, variables) => ({
 // from its own trim is never deliberate, and the editor renders it identically to the trimmed one.
 
 test("a variable whose name has a trailing space is reported", async () => {
-  const bridge = namedBridge(["EventGraph"], [{ name: "VacuumDragged " }]);
+  const bridge = namedBridge(["EventGraph"], [{ name: "SiphonDragged " }]);
   const review = await reviewBlueprint(bridge, "/Game/BP_X");
   const finding = (review.blueprint ?? []).find((f) => f.check === "name-has-stray-whitespace");
   assert.ok(finding, "expected the stray-whitespace finding");
-  assert.match(finding.message, /VacuumDragged/);
-  assert.match(finding.observed, /"VacuumDragged"/, "says what the name would be trimmed");
+  assert.match(finding.message, /SiphonDragged/);
+  assert.match(finding.observed, /"SiphonDragged"/, "says what the name would be trimmed");
 });
 
 test("a graph whose name has a leading space is reported", async () => {
-  const bridge = namedBridge(["EventGraph", " VacuumDragged"], []);
+  const bridge = namedBridge(["EventGraph", " SiphonDragged"], []);
   const review = await reviewBlueprint(bridge, "/Game/BP_X");
   const found = (review.blueprint ?? []).filter((f) => f.check === "name-has-stray-whitespace");
   assert.equal(found.length, 1);

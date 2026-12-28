@@ -6,11 +6,11 @@ import { leafName, notFoundPath, rankCandidates, suggestionLine } from "../dist/
 const c = (name, path) => ({ name, path });
 
 const PROJECT = [
-  c("BP_Player", "/Game/AntiVirusSquad/_Core/Characters/Players/BP_Player"),
-  c("WBP_PlayerDeath", "/Game/AntiVirusSquad/_Core/Widgets/InGame/Death/WBP_PlayerDeath"),
-  c("WBP_PlayerInfo", "/Game/AntiVirusSquad/_Core/Widgets/InGame/HUD/Info/Players/WBP_PlayerInfo"),
-  c("ABP_Player", "/Game/AntiVirusSquad/Characters/Players/Animations/ABP_Player"),
-  c("BP_FireWall", "/Game/AntiVirusSquad/_Core/Interactables/BP_FireWall"),
+  c("BP_Player", "/Game/ExampleProject/_Core/Characters/Players/BP_Player"),
+  c("WBP_PlayerDeath", "/Game/ExampleProject/_Core/Widgets/InGame/Death/WBP_PlayerDeath"),
+  c("WBP_PlayerInfo", "/Game/ExampleProject/_Core/Widgets/InGame/HUD/Info/Players/WBP_PlayerInfo"),
+  c("ABP_Player", "/Game/ExampleProject/Characters/Players/Animations/ABP_Player"),
+  c("BP_ExampleActor", "/Game/ExampleProject/_Core/Interactables/BP_ExampleActor"),
 ];
 
 test("the name is right and the folders are wrong - the common real case", () => {
@@ -21,8 +21,8 @@ test("the name is right and the folders are wrong - the common real case", () =>
   );
   assert.equal(missing, "/Game/Blueprints/Characters/BP_Player.BP_Player");
   const hits = rankCandidates(leafName(missing), PROJECT);
-  assert.deepEqual(hits, ["/Game/AntiVirusSquad/_Core/Characters/Players/BP_Player"]);
-  assert.equal(suggestionLine(hits), "Did you mean `/Game/AntiVirusSquad/_Core/Characters/Players/BP_Player`?");
+  assert.deepEqual(hits, ["/Game/ExampleProject/_Core/Characters/Players/BP_Player"]);
+  assert.equal(suggestionLine(hits), "Did you mean `/Game/ExampleProject/_Core/Characters/Players/BP_Player`?");
 });
 
 test("the object suffix is stripped, because the bridge echoes it back even when you did not send it", () => {
@@ -35,7 +35,7 @@ test("an exact name ends it - no substring garnish beside a hit", () => {
   // the real BP_Player would make the caller choose between four paths when only one is the answer,
   // and one of the wrong ones is an Animation Blueprint.
   const hits = rankCandidates("BP_Player", PROJECT);
-  assert.deepEqual(hits, ["/Game/AntiVirusSquad/_Core/Characters/Players/BP_Player"]);
+  assert.deepEqual(hits, ["/Game/ExampleProject/_Core/Characters/Players/BP_Player"]);
   assert.match(suggestionLine(hits), /^Did you mean `/);
 });
 
@@ -74,7 +74,7 @@ test("asset_not_found is handled too, not just blueprint_not_found", () => {
 
 test("a row without a path is skipped rather than crashing the lookup", () => {
   assert.deepEqual(rankCandidates("BP_Player", [{ name: "BP_Player" }, ...PROJECT]).slice(0, 1), [
-    "/Game/AntiVirusSquad/_Core/Characters/Players/BP_Player",
+    "/Game/ExampleProject/_Core/Characters/Players/BP_Player",
   ]);
 });
 

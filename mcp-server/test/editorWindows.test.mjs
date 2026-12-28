@@ -9,27 +9,27 @@ import { classifyEditorWindows } from "../dist/bridgeClient.js";
 test("a PIE window is the running game, not a dialog", () => {
   // The exact title that was reported as "a modal dialog... it halts the game thread until a human
   // clicks it" while nothing was blocked and the game was simply running.
-  const found = classifyEditorWindows(["AVS Preview [NetMode: Client 1]  (64-bit/PC D3D SM6)"]);
+  const found = classifyEditorWindows(["ExampleProject Preview [NetMode: Client 1]  (64-bit/PC D3D SM6)"]);
   assert.equal(found.kind, "pie");
 });
 
 test("a standalone preview window is also the game", () => {
-  assert.equal(classifyEditorWindows(["AntiVirusSquad Preview (64-bit/PC D3D SM6)"]).kind, "pie");
+  assert.equal(classifyEditorWindows(["ExampleProject Preview (64-bit/PC D3D SM6)"]).kind, "pie");
 });
 
 test("a real dialog is still a dialog", () => {
-  assert.equal(classifyEditorWindows(["Message", "AntiVirusSquad - Unreal Editor"]).kind, "dialog");
+  assert.equal(classifyEditorWindows(["Message", "ExampleProject - Unreal Editor"]).kind, "dialog");
 });
 
 test("the ordinary editor window alone means nothing is in the way", () => {
-  assert.equal(classifyEditorWindows(["AntiVirusSquad - Unreal Editor"]), null);
+  assert.equal(classifyEditorWindows(["ExampleProject - Unreal Editor"]), null);
   assert.equal(classifyEditorWindows([]), null);
 });
 
 test("a PIE window wins over a dialog title in the same list", () => {
   // If the game is up, that is the explanation worth leading with: it needs no action, and telling
   // someone to dismiss a dialog they cannot find is the failure this exists to prevent.
-  const found = classifyEditorWindows(["Some Window", "AVS Preview [NetMode: Standalone]"]);
+  const found = classifyEditorWindows(["Some Window", "ExampleProject Preview [NetMode: Standalone]"]);
   assert.equal(found.kind, "pie");
 });
 
@@ -47,11 +47,11 @@ test("a genuine dialog is still a dialog, and PIE still outranks both", () => {
   assert.equal(classifyEditorWindows(["Blueprint Compilation Errors"]).kind, "dialog");
   // A recovery prompt behind a running game is not what stopped the game thread; the game is.
   assert.equal(
-    classifyEditorWindows(["Restore Packages", "AVS Preview [NetMode: Client 1]"]).kind,
+    classifyEditorWindows(["Restore Packages", "ExampleProject Preview [NetMode: Client 1]"]).kind,
     "pie"
   );
 });
 
 test("the ordinary editor window alone means nothing is in the way", () => {
-  assert.equal(classifyEditorWindows(["AntiVirusSquad - Unreal Editor"]), null);
+  assert.equal(classifyEditorWindows(["ExampleProject - Unreal Editor"]), null);
 });

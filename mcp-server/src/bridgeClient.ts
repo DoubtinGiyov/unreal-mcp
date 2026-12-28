@@ -248,7 +248,7 @@ export interface ForegroundWindow {
  *
  * The rule used to be "the ordinary editor window ends in Unreal Editor; anything else is a dialog",
  * which is wrong about the single most common other window: the Play-In-Editor game. It produced
- * "a modal dialog titled \"AVS Preview [NetMode: Client 1]\" IS OPEN... it halts the game thread
+ * "a modal dialog titled \"ExampleProject Preview [NetMode: Client 1]\" IS OPEN... it halts the game thread
  * until a human clicks it" while nothing was blocked and the game was simply running. A reader
  * following that hunts for a dialog that does not exist, or asks someone to dismiss their own game.
  */

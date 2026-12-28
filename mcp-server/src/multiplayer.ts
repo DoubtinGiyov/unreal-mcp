@@ -71,7 +71,7 @@ const CLIENT_EVENT = /(^|_)(client|owning)[_\s]/i;
 
 const isCustomEvent = (node: MpNode) => /K2Node_CustomEvent/.test(node.type);
 
-/** The variable a Set node writes, from its title: "Set bVacuumOn" -> "bVacuumOn". */
+/** The variable a Set node writes, from its title: "Set bSiphonOn" -> "bSiphonOn". */
 function assignedVariable(node: MpNode): string | undefined {
   if (!/K2Node_VariableSet/.test(node.type)) return undefined;
   const match = /^SET\s+(.+)$/i.exec((node.title ?? "").trim());
@@ -141,7 +141,7 @@ function reviewRepNotifies(variables: MpVariable[], graphSizes: GraphSizes, node
     // PlayerState or GameState field being written by one Blueprint and read by another is the
     // normal shape of that class, not a defect.
     //
-    // Measured on this project. PS_Gameplay.bHasFinishedCutscene was reported this way, and the
+    // Measured on this project. PS_Example.bHasFinishedCutscene was reported this way, and the
     // variable is written by PC_Lobby and read by GM_Lobby - so the honest scope was one Blueprint
     // and the sentence read as the whole project. The standing instruction from the owner of that
     // project is "if it does nothing, delete it", which is exactly the action this would have
@@ -436,7 +436,7 @@ export function reviewMultiplayer(nodes: MpNode[], variables: MpVariable[], grap
  * after the cast never runs.
  *
  * Found in a real project 24 times across 18 Blueprints, including the player's death sequence,
- * where the failure meant no spectator, a vacuum that never ended, a timer never cleared and a
+ * where the failure meant no spectator, a siphon that never ended, a timer never cleared and a
  * widget never closed - for everyone except the host. Single-player testing cannot see it.
  *
  * Two things stop this being noise:
@@ -595,14 +595,14 @@ export function findServerOnlyCasts(
   // The same defect, spelled as a variable instead of a cast.
   //
   // The loop above only ever looked at K2Node_DynamicCast. This project reaches its GameMode a
-  // different way: a variable typed GM_Gameplay_C, cached once and read everywhere. Ten Blueprints
+  // different way: a variable typed GM_Example_C, cached once and read everywhere. Ten Blueprints
   // declare one. A Get of it on a client is null for exactly the reason a cast would have failed,
   // and nothing flagged any of them.
   //
   // Not theoretical. A real PIE session logged:
   //
-  //   Accessed None trying to read (real) property GM_Gameplay in PC_Gameplay_C.
-  //   Node: Branch  Graph: CreateWaveEndWBP  Blueprint: PC_Gameplay
+  //   Accessed None trying to read (real) property GM_Example in PC_Example_C.
+  //   Node: Branch  Graph: CreateWaveEndWBP  Blueprint: PC_Example
   //
   // while review_blueprint returned 35 findings for that Blueprint and not one of them was this.
   //
@@ -625,7 +625,7 @@ export function findServerOnlyCasts(
     const reportedVariables = new Set<string>();
     for (const node of nodes) {
       if (!/K2Node_VariableGet/.test(node.type)) continue;
-      // ListView titles a getter either "GM_Gameplay" or "Get GM_Gameplay" depending on context.
+      // ListView titles a getter either "GM_Example" or "Get GM_Example" depending on context.
       const name = (node.title ?? "").trim().replace(/^Get\s+/i, "");
       const className = variableClasses.get(name);
       if (!className || !isServerOnlyClass(className)) continue;

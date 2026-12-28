@@ -29,7 +29,7 @@ import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
-import { ensureEnabledByDefault } from "./pluginDescriptor.mjs";
+import { installDescriptor } from "./pluginDescriptor.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const CONFIG = join(here, "..", "build-targets.json");
@@ -88,16 +88,14 @@ function installPackagedPlugin(target) {
 
   // A project that has never received the plugin has no descriptor to fix yet, so the packaged one
   // (BuildPlugin's shape) is dropped in first and then corrected. A project that already has one
-  // keeps it; only the missing flag is added.
+  // keeps it; only the missing flag is added. installDescriptor is that whole rule, factored out so
+  // it can be tested without a build.
   const descriptor = join(pluginDir, "UnrealMCPBridge.uplugin");
-  if (!existsSync(descriptor)) {
-    cpSync(join(packageDir(target), "UnrealMCPBridge.uplugin"), descriptor, { force: true });
-  }
-  ensureEnabledByDefault(descriptor);
+  installDescriptor(join(packageDir(target), "UnrealMCPBridge.uplugin"), descriptor);
 }
 
 /**
- * The project's own editor target name, e.g. "AntiVirusSquadEditor".
+ * The project's own editor target name, e.g. "ExampleProjectEditor".
  *
  * Mirrors editorTargetName in src/nativeBuild.ts. Duplicated deliberately: this script has to work
  * before and after a TypeScript build, and importing from dist/ would make the thing that builds
@@ -141,7 +139,7 @@ function discoverEngines() {
   const explicit = (process.env.UNREAL_ENGINES ?? "").split(";").map((s) => s.trim()).filter(Boolean);
   const roots = explicit.length > 0 ? explicit : [];
   if (roots.length === 0) {
-    for (const root of ["C:/Program Files/Epic Games", "D:/Epic Games", "E:/Epic Games", "F:/", "M:/Unreal", "M:/"]) {
+    for (const root of ["C:/Program Files/Epic Games", "D:/Epic Games", "E:/Epic Games", "C:/Epic Games", "D:/Unreal", "E:/Unreal"]) {
       for (const version of ["UE_5.6", "UE_5.8"]) {
         const dir = join(root, version);
         if (existsSync(join(dir, "Engine/Build/BatchFiles/RunUAT.bat"))) roots.push(dir);
@@ -162,11 +160,12 @@ if (!existsSync(CONFIG) && isolated) {
 } else if (!existsSync(CONFIG)) {
   console.error(
     `no build targets configured.\n\n` +
-      `Create ${CONFIG} listing the engines and projects to build against, for example:\n\n` +
+      `Copy scripts/build-targets.example.json to ${CONFIG} and edit the engine and project paths\n` +
+      `for this machine, for example:\n\n` +
       JSON.stringify(
         {
           targets: [
-            { name: "5.6", engine: "M:/Unreal/UE_5.6", project: "A:/UnrealProjects/YourProject/YourProject.uproject" },
+            { name: "5.6", engine: "<engine root>", project: "<absolute path to your .uproject>" },
           ],
         },
         null,
@@ -189,8 +188,8 @@ const selected = only ? targets.filter((t) => t.name === only) : targets;
  * targets pointing at the same engine compile the same source against the same headers and produce
  * the same answer, twice.
  *
- * This configuration has exactly that: `5.6` and `game` are both M:/Unreal/UE_5.6, differing only in
- * which project they install into, which --isolated does not do. A third of every C++ pre-push was
+ * This configuration can have exactly that: two targets pointing at the same engine, differing only
+ * in which project they install into, which --isolated does not do. A third of every C++ pre-push
  * proving something already proved - about a hundred seconds, on the hook that runs before every
  * push that touches the plugin. It cost a push: the hook ran past a ten-minute limit and was killed.
  *
@@ -294,7 +293,7 @@ function syncTree(sourceDir, targetDir) {
  * get it wrong should cost a second rather than a coffee.
  *
  * Asks the bridge rather than the process table where it can, because the bridge answers with WHICH
- * project is open, and "an editor is running" is a much weaker sentence than "AntiVirusSquad is
+ * project is open, and "an editor is running" is a much weaker sentence than "ExampleProject is
  * open". Falls back to the process list, which is all that is available when the plugin is not
  * loaded - and a plugin that is not loaded still holds nothing, so that case is a warning rather
  * than a refusal.
@@ -408,8 +407,8 @@ for (const target of chosen) {
           "Win64",
           "Development",
           // QUOTED. shell:true means the shell re-splits this line, and a project path with a
-          // space in it - "M:/Unreal Projects/..." - became two arguments, so UnrealBuildTool was
-          // handed "-Project=M:/Unreal" and failed. The isolated branch above quotes its paths and
+          // space in it - "D:/Unreal Projects/Game" - became two arguments, so UnrealBuildTool was
+          // handed "-Project=D:/Unreal" and failed. The isolated branch above quotes its paths and
           // has always worked; this one did not, so the failure only ever appeared on projects
           // whose path contains a space, and looked exactly like an unbuildable project.
           `"-Project=${target.project}"`,

@@ -561,13 +561,13 @@ test("a native parent is reported as uncovered, not as a finding", async () => {
   // BP_Messy and BP_Clean are the fixture's own Blueprints and already have event graphs, so they
   // reach the parent-call stage; giving them a native parent is the whole scenario.
   const bridge = fakeBridge({
-    list_variables: () => ({ parentClass: "AVSActivatableWidget", variables: [] }),
+    list_variables: () => ({ parentClass: "ExampleActivatableWidget", variables: [] }),
   });
 
   const r = await auditProject(bridge, {});
   const groups = (r.groups ?? []).map((g) => g.check);
   assert.ok(!groups.includes("parent-event-not-called"), "no parent graph means no finding, only a gap");
-  assert.match(r.parentCallNotChecked ?? "", /AVSActivatableWidget/);
+  assert.match(r.parentCallNotChecked ?? "", /ExampleActivatableWidget/);
   assert.match(r.parentCallNotChecked ?? "", /unreal_find_source/);
 });
 
@@ -644,8 +644,8 @@ test("a reference lookup that fails does not cost the finding", async () => {
 });
 
 test("the worst-Blueprint ranking says how much each is used", async () => {
-  // Measured on this project: PC_TutGameplay is third in the ranking at cost 890 with 20 findings,
-  // GS_TutGameplay eighth at 515 with 13, and nothing references either. That is 1,405 cost aimed at
+  // Measured on this project: PC_Tutorial is third in the ranking at cost 890 with 20 findings,
+  // GS_Tutorial eighth at 515 with 13, and nothing references either. That is 1,405 cost aimed at
   // assets no other asset mentions, and the ranking said nothing about it.
   //
   // Reported, not re-ranked. Zero referencers is strong evidence and not proof - a class set in a
@@ -674,9 +674,9 @@ test("a failed reference lookup leaves the ranking intact", async () => {
 });
 
 test("ranked Blueprints nothing references are named, hedged, and not deleted for you", async () => {
-  // On this project PC_TutGameplay is third in the ranking at cost 890 and GS_TutGameplay eighth at
-  // 515, and nothing references either. Reading GM_TutGameplay's class defaults confirmed why: its
-  // PlayerControllerClass is PC_Gameplay and its GameStateClass is GS_PlacementManager, so the
+  // On this project PC_Tutorial is third in the ranking at cost 890 and GS_Tutorial eighth at
+  // 515, and nothing references either. Reading GM_Tutorial's class defaults confirmed why: its
+  // PlayerControllerClass is PC_Example and its GameStateClass is GS_ExampleManager, so the
   // tutorial classes are wired to nothing.
   //
   // The hedge is not politeness. A class named in a level's World Settings, or picked at runtime,

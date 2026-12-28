@@ -38,7 +38,7 @@ if (-not $Directory) { $Directory = Join-Path $RepoRoot '.build\test-project' }
 # Source location of each supported plugin (the folder holding its .uplugin).
 $PluginSources = @{
     UnrealMCPBridge = (Join-Path $RepoRoot 'UnrealMCPBridge')
-    K2Workbench     = 'C:\repositories\K2-Workbench'
+    K2Workbench     = if ($env:K2_WORKBENCH_SOURCE) { $env:K2_WORKBENCH_SOURCE } else { Join-Path $RepoRoot '..\K2-Workbench' }
 }
 # Engine plugins a source plugin needs switched on in the project to load.
 $PluginRequirements = @{

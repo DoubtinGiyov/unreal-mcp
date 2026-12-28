@@ -18,7 +18,7 @@
 import { UnrealBridgeClient } from "../dist/bridgeClient.js";
 import { isExecInput, EXEC_INPUT } from "../dist/execFlow.js";
 
-const prefix = process.argv[2] ?? "/Game/AntiVirusSquad";
+const prefix = process.argv[2] ?? "/Game/ExampleProject";
 const bridge = new UnrealBridgeClient();
 
 const list = await bridge.send("list_blueprints", { pathPrefix: prefix, maxResults: 500 });

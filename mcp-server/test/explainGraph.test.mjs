@@ -140,7 +140,7 @@ test("two entry points running into the same nodes are called out", () => {
     graph([
       node("b", "K2Node_Event", "Event BeginPlay", [["shared"]]),
       node("t", "K2Node_Event", "Event Tick", [["shared"]]),
-      node("shared", "K2Node_DynamicCast", "Cast To GM_Gameplay", []),
+      node("shared", "K2Node_DynamicCast", "Cast To GM_Example", []),
     ])
   );
   assert.match(result.text, /Event BeginPlay and Event Tick run into the same nodes/);
@@ -176,11 +176,11 @@ test("a button's On Clicked is an entry point, not dead logic", () => {
   const result = explainGraph(
     graph([
       node("btn", "K2Node_ComponentBoundEvent", "On Clicked (HostButton)", [["host"]]),
-      node("host", "K2Node_CallFunction", "Create Kronos Match", []),
+      node("host", "K2Node_CallFunction", "Create Example Match", []),
     ])
   );
   assert.equal(result.chains.length, 1);
-  assert.match(result.text, /On Clicked \(HostButton\) -> Create Kronos Match/);
+  assert.match(result.text, /On Clicked \(HostButton\) -> Create Example Match/);
   assert.deepEqual(result.unreachable, []);
 });
 
@@ -232,10 +232,10 @@ const wired = (id, type, title, pins) => ({ id, type, title, connectedPins: pins
 test("a Branch names what it tests, so the chain carries the decision", () => {
   // The case this was written for. "Branch -> Branch -> Add Force" is true of a thousand graphs and
   // useless in all of them; the second condition being Has Authority is the entire reason a shipped
-  // vacuum never ran on a client.
+  // siphon never ran on a client.
   const result = explainGraph(
     graph([
-      wired("1", "K2Node_FunctionEntry", "DraggedByVacuum", [
+      wired("1", "K2Node_FunctionEntry", "DraggedBySiphon", [
         { pin: "then", direction: "out", linkedTo: [{ node: "2", pin: "execute" }] },
       ]),
       wired("2", "K2Node_IfThenElse", "Branch", [

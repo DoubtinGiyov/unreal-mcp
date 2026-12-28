@@ -183,7 +183,7 @@ test("the sweep only ever touches the scratch namespace", async () => {
   const { sweepScratch } = await import("../scripts/lib/scratch.mjs");
   const removed = [];
   await sweepScratch({
-    list: async () => ["/Game/MCPTrial/Mine", "/Game/AntiVirusSquad/_Core/BP_Player", "/Game/MCPTrialish/NotMine"],
+    list: async () => ["/Game/MCPTrial/Mine", "/Game/ExampleProject/_Core/BP_Player", "/Game/MCPTrialish/NotMine"],
     remove: async (path) => {
       removed.push(path);
       return { requested: 1, deleted: 1 };
@@ -195,7 +195,7 @@ test("the sweep only ever touches the scratch namespace", async () => {
   // test ends up encoding the bug it was written to prevent - and this one runs force:true against
   // the real project.
   assert.deepEqual(removed, ["/Game/MCPTrial/Mine"]);
-  assert.ok(!removed.includes("/Game/AntiVirusSquad/_Core/BP_Player"), "a real asset is never swept");
+  assert.ok(!removed.includes("/Game/ExampleProject/_Core/BP_Player"), "a real asset is never swept");
   assert.ok(!removed.includes("/Game/MCPTrialish/NotMine"), "and neither is a folder that merely starts with the same letters");
 });
 

@@ -60,10 +60,10 @@ export type PinReader = (
 ) => Promise<Array<{ name?: string; defaultValue?: unknown }>>;
 
 // Deliberately matched on what the node is called, across the plugins people actually use: the
-// built-in session nodes, Advanced Sessions, and Kronos. A project mixing two of them is the normal
-// case, not the exotic one.
-const HOSTS = /^(create|host)\s+(kronos\s+match|session|advanced\s+session|game\s+session)/i;
-const SEARCHES = /^(find|search)\s+(kronos\s+matches|sessions|advanced\s+sessions)/i;
+// built-in session nodes, Advanced Sessions, and project-specific host/match nodes. A project
+// mixing two of them is the normal case, not the exotic one.
+const HOSTS = /^(create|host)\s+(example\s+match|session|advanced\s+session|game\s+session)/i;
+const SEARCHES = /^(find|search)\s+(example\s+matches|sessions|advanced\s+sessions)/i;
 const PARAMS = /params|settings/i;
 const LAN_PIN = /^b?(is)?(use)?lan/i;
 

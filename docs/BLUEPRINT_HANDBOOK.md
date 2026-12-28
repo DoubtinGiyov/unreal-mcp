@@ -97,8 +97,8 @@ the failure one is the trap:
 - **Cast Failed** → wire this to *something*, even a Print String during development. An unhandled
   cast failure is silent: the rest of the chain simply never runs, and nothing tells you why.
 
-Cast output pin names on Blueprint classes contain spaces: casting to `BP_VacuumPlayer` produces a
-pin called `AsBP Vacuum Player`. Native classes do not: `AsPawn`.
+Cast output pin names on Blueprint classes contain spaces: casting to `BP_SiphonPlayer` produces a
+pin called `AsBP Siphon Player`. Native classes do not: `AsPawn`.
 
 ## 5. Interfaces: how to talk to something without knowing what it is
 
@@ -173,9 +173,9 @@ connection looks like, on a LAN with no packet loss at all.
 The trap is that the movement code itself is usually correct. What is missing is on the other side:
 
 ```
-Event Tick -> DraggedByVacuum -> Branch -> Branch -> Add Force
+Event Tick -> DraggedBySiphon -> Branch -> Branch -> Add Force
                                    ^         ^
-                       reads VaccumDragStrength and LocationDragged
+                       reads SiphonDragStrength and LocationDragged
                        ...both of which are not replicated
 ```
 

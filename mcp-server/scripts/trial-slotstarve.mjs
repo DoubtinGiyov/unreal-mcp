@@ -26,7 +26,7 @@ import { call } from "./trial-bridge.mjs";
 const PORT = 8765;
 const HOST = "127.0.0.1";
 const CORPSES = 48; // comfortably more than MCPMaxClients (32)
-const BIG_BP = "/Game/AntiVirusSquad/_Core/Characters/Players/BP_Player"; // 819 nodes
+const BIG_BP = "/Game/ExampleProject/_Core/Characters/Players/BP_Player"; // 819 nodes
 
 const bad = (msg) => {
   console.log("\nINVALID - " + msg);

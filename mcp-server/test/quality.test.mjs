@@ -122,7 +122,7 @@ test("an event wired to nothing is reported as empty", () => {
 
 test("a Branch whose arms both reach the same node is flagged", () => {
   // The condition is computed and thrown away. Whatever the guard was written to protect runs
-  // either way - which is how BP_FireWall reads a null RepairingPlayerRef 40 times a session.
+  // either way - which is how BP_ExampleActor reads a null RepairingPlayerRef 40 times a session.
   const nodes = [
     node("ev", "K2Node_Event", "Event BeginPlay", [["then", "out", "br", "execute"]]),
     node("br", "K2Node_IfThenElse", "Branch", [
@@ -391,7 +391,7 @@ test("a cast on a setup path is still reported, which is the point", () => {
     { id: "gi", type: "K2Node_CallFunction", title: "Get Game Instance", connectedPins: [
       { pin: "ReturnValue", direction: "out", linkedTo: [{ node: "cast", pin: "Object" }] },
     ] },
-    { id: "cast", type: "K2Node_DynamicCast", title: "Cast To AVS_GameInstance", connectedPins: [
+    { id: "cast", type: "K2Node_DynamicCast", title: "Cast To ExampleGameInstance", connectedPins: [
       { pin: "execute", direction: "in", linkedTo: [{ node: "ev", pin: "then" }] },
       { pin: "Object", direction: "in", linkedTo: [{ node: "gi", pin: "ReturnValue" }] },
       { pin: "then", direction: "out", linkedTo: [{ node: "setup", pin: "execute" }] },
@@ -410,7 +410,7 @@ test("a cast on a setup path is still reported, which is the point", () => {
 const emptyFunction = (name) => [{ id: "entry", type: "K2Node_FunctionEntry", title: name, connectedPins: [] }];
 
 test("a function with no body is reported, because a caller's call does nothing", () => {
-  // Found by asking a real question. "The countdown never shows up": GS_Gameplay has ShowCountdown,
+  // Found by asking a real question. "The countdown never shows up": GS_Example has ShowCountdown,
   // UpdateCountdown and HideCountdown, and every one is an entry node with nothing wired to it.
   // empty-event covered events; nothing covered a FUNCTION whose body is empty, which is the case
   // where a caller exists and its call silently does nothing.
@@ -470,7 +470,7 @@ test("a boolean function's two output pins are not 'the same node'", () => {
   // The false positive this check shipped with, found by reading the graph it accused rather than
   // trusting it. BP_Player/CanShoot is
   //
-  //   Branch (EnergyCooldown OR isVaccuming OR inCutscene)  then -> Outputs.Cannot
+  //   Branch (EnergyCooldown OR isSiphoning OR inCutscene)  then -> Outputs.Cannot
   //                                                         else -> Outputs.Can
   //
   // A function's Outputs is ONE tunnel node, so comparing node identity alone calls every boolean
@@ -491,7 +491,7 @@ test("a boolean function's two output pins are not 'the same node'", () => {
 });
 
 test("same node AND same pin is still flagged", () => {
-  // The precision fix must not cost recall. BP_FireWall.TakeDamage sends both arms into Set
+  // The precision fix must not cost recall. BP_ExampleActor.TakeDamage sends both arms into Set
   // Health's single `execute` pin, so node and pin both match and it stays caught.
   const nodes = [
     node("ev", "K2Node_Event", "TakeDamage", [["then", "out", "br", "execute"]]),

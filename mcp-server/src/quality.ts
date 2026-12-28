@@ -187,7 +187,7 @@ export function reviewGraph(graphName: string, allNodes: LayoutNode[], context: 
   // it, the server insists on it, and the correction that follows is what a player sees as
   // rubber-banding.
   //
-  // Found in a real game, where the drag of a vacuum ability was gated on Has Authority. It rubber-
+  // Found in a real game, where the drag of a siphon ability was gated on Has Authority. It rubber-
   // banded for every player except the listen-server host, who never noticed because the host IS the
   // authority - which is exactly why this survives testing.
   //
@@ -307,7 +307,7 @@ export function reviewGraph(graphName: string, allNodes: LayoutNode[], context: 
   // --- A function with nothing in it ---
   //
   // Found by asking a real question. "The countdown never shows up" on the project this is developed
-  // against: GS_Gameplay has ShowCountdown, UpdateCountdown and HideCountdown, and every one of them
+  // against: GS_Example has ShowCountdown, UpdateCountdown and HideCountdown, and every one of them
   // is a function entry node with nothing wired to it. Ten more like it on the same Blueprint -
   // RoundBegin, RoundEnd, PlayerJoined, TutorialEnd - a system scaffolded and never filled in.
   //
@@ -581,7 +581,7 @@ export function reviewGraph(graphName: string, allNodes: LayoutNode[], context: 
   //
   // What IS a defect, always, is a Branch whose arms go to the SAME node. The condition is computed
   // and thrown away, which means a guard that was intended is not guarding. Three on that project,
-  // and one of them is BP_FireWall.TakeDamage:
+  // and one of them is BP_ExampleActor.TakeDamage:
   //
   //   Branch (IsBeingRepaired)  then -> Set Health
   //                             else -> Set Health
@@ -599,11 +599,11 @@ export function reviewGraph(graphName: string, allNodes: LayoutNode[], context: 
     // `else -> Outputs.Can` are two arms landing on the same node and deciding everything.
     //
     // Found by reading BP_Player/CanShoot after this check flagged it - a Branch on
-    // (EnergyCooldown OR isVaccuming OR inCutscene) feeding Cannot and Can, which is exactly how
+    // (EnergyCooldown OR isSiphoning OR inCutscene) feeding Cannot and Can, which is exactly how
     // the construct is meant to look. This check was written in this repo to replace an earlier one
     // that fired on 58% of Branches, and it had the same defect in a narrower form.
     //
-    // The real case still fires: BP_FireWall.TakeDamage sends both arms into Set Health's single
+    // The real case still fires: BP_ExampleActor.TakeDamage sends both arms into Set Health's single
     // `execute` pin, so node and pin both match.
     const targets = wired.map((pin) => {
       const link = (pin.linkedTo ?? [])[0];

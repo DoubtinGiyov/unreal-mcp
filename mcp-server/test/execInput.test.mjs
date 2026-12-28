@@ -72,7 +72,7 @@ test("execTargets now follows an event into a timeline", () => {
   const event = {
     id: "e",
     type: "K2Node_CustomEvent",
-    title: "VacuumPushedMC",
+    title: "SiphonPushedMC",
     connectedPins: [{ pin: "then", direction: "out", linkedTo: [{ node: "t", pin: "PlayFromStart" }] }],
   };
   const byId = new Map([

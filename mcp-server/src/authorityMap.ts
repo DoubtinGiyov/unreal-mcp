@@ -6,7 +6,7 @@
  *
  *     BP_Player.TraceInteract          Executes On Server
  *       -> Interacted                  interface message
- *          BP_FireWall.Interacted      a plain function
+ *          BP_ExampleActor.Interacted      a plain function
  *            -> StartRepair            a plain custom event
  *              -> Set Timer by Event   bound to...
  *                -> UpdateRepairTimer  a plain custom event - which updates a widget

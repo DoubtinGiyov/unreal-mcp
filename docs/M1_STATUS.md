@@ -9,8 +9,8 @@ Last updated: 2026-08-07
 ## TL;DR
 
 - **C++ plugin (`UnrealMCPBridge`) compiles successfully against a real, stock-launcher
-  UE 5.8 install** (`F:\UE_5.8`), verified twice: once as a standalone `RunUAT BuildPlugin`
-  package, and once built directly into the target project (`AntiVirusSquadUE58`) via
+  UE 5.8 install** (`<engine>`), verified twice: once as a standalone `RunUAT BuildPlugin`
+  package, and once built directly into the target project (`ExampleProject`) via
   `UnrealBuildTool`. See "Verified" below for exact commands/output.
 - **MCP server (`mcp-server/`) builds, type-checks, and was verified end-to-end over the
   real MCP stdio protocol** (initialize handshake, `tools/list`, `tools/call`) using the
@@ -21,7 +21,7 @@ Last updated: 2026-08-07
   fake server that mimics the bridge's exact framing, but the real `FMCPTcpServer` has
   never accepted a real connection or served a real Blueprint. **This is the one thing
   the user must confirm manually** (see "Manual step required" below).
-- Engine reference source clone (`A:\UnrealEngineSource\UnrealEngine-5.8`) is **broken**
+- Engine reference source clone (`<engine source clone>`) is **broken**
   (partial/corrupt clone, not a valid git repo) and was not used for this milestone. All
   C++ was written from public UE API knowledge and corrected against real compiler errors
   from the actual engine install, which is a stronger signal than source-reading anyway.
@@ -30,24 +30,24 @@ Last updated: 2026-08-07
 
 ### C++ plugin: `UnrealMCPBridge/`
 
-Location: `F:\!Projects\UnrealMCP\UnrealMCPBridge\` (source of truth), copied to
-`A:\UnrealProjects\AntiVirusSquadUE58\Plugins\UnrealMCPBridge\` (build/runtime location).
+Location: `<repo>/UnrealMCPBridge\` (source of truth), copied to
+`<Project>\Plugins\UnrealMCPBridge\` (build/runtime location).
 
-Engine install used: `F:\UE_5.8` (found via
+Engine install used: `<engine>` (found via
 `C:\ProgramData\Epic\UnrealEngineLauncher\LauncherInstalled.dat`, a stock Epic Games
 Launcher install, `UE_5.8`, changelist `55116800`, `IsPromotedBuild: 1`). A UE 5.6 install
-also exists at `M:\Unreal\UE_5.6` but was not used since the target project pins
+also exists at `<engine>` but was not used since the target project pins
 `"EngineAssociation": "5.8"`.
 
-Compiler toolchain: Visual Studio 2022 Community (MSVC 14.44.35207) at `D:\community`,
+Compiler toolchain: Visual Studio 2022 Community (MSVC 14.44.35207) at the local Visual Studio install,
 found automatically by UBT.
 
 **Verification 1: isolated plugin package build** (proves the plugin is self-contained
 and correct against public APIs only):
 
 ```
-F:\UE_5.8\Engine\Build\BatchFiles\RunUAT.bat BuildPlugin ^
-  -Plugin="A:\UnrealProjects\AntiVirusSquadUE58\Plugins\UnrealMCPBridge\UnrealMCPBridge.uplugin" ^
+<engine>\Engine\Build\BatchFiles\RunUAT.bat BuildPlugin ^
+  -Plugin="<Project>\Plugins\UnrealMCPBridge\UnrealMCPBridge.uplugin" ^
   -Package="<scratch>\PluginBuild\UnrealMCPBridge" ^
   -TargetPlatforms=Win64
 ```
@@ -59,21 +59,21 @@ Result: `BUILD SUCCESSFUL`. Produced
 happens when the project's editor target compiles with this plugin enabled:
 
 ```
-F:\UE_5.8\Engine\Build\BatchFiles\Build.bat UnrealEditor Win64 Development ^
-  -Project="A:\UnrealProjects\AntiVirusSquadUE58\AntiVirusSquadUE58.uproject" ^
+<engine>\Engine\Build\BatchFiles\Build.bat UnrealEditor Win64 Development ^
+  -Project="<Project>\ExampleProject.uproject" ^
   -TargetType=Editor -Progress -NoHotReloadFromIDE
 ```
 
 Result: **`Result: Succeeded`**, exit code 0, total execution time ~130s. Output binary
-confirmed at `A:\UnrealProjects\AntiVirusSquadUE58\Plugins\UnrealMCPBridge\Binaries\Win64\UnrealEditor-UnrealMCPBridge.dll`
+confirmed at `<Project>\Plugins\UnrealMCPBridge\Binaries\Win64\UnrealEditor-UnrealMCPBridge.dll`
 (+ `.pdb`), i.e. the binaries are already sitting in the actual target project, not just a
 scratch package, so the user should not need to trigger a first-time compile prompt at all.
 As a side effect this build also compiled the project's other existing plugins that needed
-it (e.g. modules named `Kronos`/`KronosEditor` already present in the project), which
+it (e.g. modules named `Example`/`ExampleEditor` already present in the project), which
 happened cleanly alongside `UnrealMCPBridge`. Good evidence our plugin doesn't conflict
 with anything already in the project.
 
-Note: `AntiVirusSquadUE58` is a **Blueprint-only project**. It has no `Source/` directory
+Note: `ExampleProject` is a **Blueprint-only project**. It has no `Source/` directory
 of its own. Before this milestone it had no reason to ever compile anything. Adding
 `UnrealMCPBridge` as a C++ plugin makes this the *first* thing in the project that
 requires a build step.
@@ -88,14 +88,14 @@ succeeded cleanly. Worth remembering for M2: avoid short generic names like `Mak
 `MakeOk`, `Check`, `Verify`, etc. in files that transitively include Core headers.
 
 **Plugin registration**: `UnrealMCPBridge.uplugin` sets `"EnabledByDefault": true`, and
-`AntiVirusSquadUE58.uproject`'s `Plugins` array was updated to explicitly list
+`ExampleProject.uproject`'s `Plugins` array was updated to explicitly list
 `{ "Name": "UnrealMCPBridge", "Enabled": true, "TargetAllowList": ["Editor"] }` so the
 plugin loads automatically, so the user should not need to enable it manually via
 Edit > Plugins.
 
 ### MCP server: `mcp-server/`
 
-Location: `F:\!Projects\UnrealMCP\mcp-server\`.
+Location: `<repo>/mcp-server\`.
 
 - `npm install`: succeeded, 96 packages, 0 vulnerabilities.
 - `npm run build` (`tsc -p tsconfig.json`): succeeded, produced `dist/*.js` + source maps.
@@ -128,7 +128,7 @@ This confirms the MCP <-> TCP <-> JSON plumbing is correct on the server side. I
 ## What is stubbed / unverified
 
 - **Live end-to-end read from a running Editor.** Nobody has opened
-  `AntiVirusSquadUE58.uproject` in the actual Unreal Editor GUI during this milestone, so:
+  `ExampleProject.uproject` in the actual Unreal Editor GUI during this milestone, so:
   - `FMCPTcpServer::Start()` binding port 8765 inside a real running editor process has
     never actually been observed (only reasoned about from the UE Sockets/TcpListener API
     and confirmed to compile).
@@ -147,11 +147,11 @@ This confirms the MCP <-> TCP <-> JSON plumbing is correct on the server side. I
   into `UEdGraph::Nodes` at read time. They are not persisted/stable across edits or
   editor restarts. Fine for M1 (read-only, single-session), called out as a known
   limitation in `mcp-server/README.md`.
-- **UE 5.6 build.** Only built/verified against 5.8 (`F:\UE_5.8`), matching the target
-  project's `EngineAssociation`. A UE 5.6 install exists at `M:\Unreal\UE_5.6` but was not
+- **UE 5.6 build.** Only built/verified against 5.8 (`<engine>`), matching the target
+  project's `EngineAssociation`. A UE 5.6 install exists at `<engine>` but was not
   exercised. ARCHITECTURE.md notes the plugin must be built once per engine version;
   that second build is not part of this milestone's target project.
-- **Engine reference source.** `A:\UnrealEngineSource\UnrealEngine-5.8` is present on disk
+- **Engine reference source.** `<engine source clone>` is present on disk
   but is **not a valid git repository** (`git status` fails with "not a git repository");
   it's a partial/broken clone per a long-path write failure during cloning. It was not
   used for anything in this milestone. All engine API usage came from public UE
@@ -161,7 +161,7 @@ This confirms the MCP <-> TCP <-> JSON plumbing is correct on the server side. I
 
 ## Manual step(s) required from the user
 
-1. **Open `A:\UnrealProjects\AntiVirusSquadUE58\AntiVirusSquadUE58.uproject` in the Unreal
+1. **Open `<Project>\ExampleProject.uproject` in the Unreal
    Editor (UE 5.8).** The plugin has already been compiled directly into this project
    during this session (Verification 2 above put `UnrealEditor-UnrealMCPBridge.dll` into
    `Plugins\UnrealMCPBridge\Binaries\Win64\`), so the editor should open straight into
@@ -176,17 +176,17 @@ This confirms the MCP <-> TCP <-> JSON plumbing is correct on the server side. I
    something else on the machine already owns port 8765. Check for a stale prior editor
    instance still running.
 3. **Smoke-test from the mcp-server side** once the editor is open, from
-   `F:\!Projects\UnrealMCP\mcp-server`:
+   `<repo>/mcp-server`:
    ```
    npm run build
    npm start
    ```
-   then, from any MCP client (Claude Code: `claude mcp add unreal -- node "F:/!Projects/UnrealMCP/mcp-server/dist/index.js"`,
+   then, from any MCP client (Claude Code: `claude mcp add unreal -- node "<repo>/mcp-server/dist/index.js"`,
    then ask it to call `unreal_ping`) confirm you get back
    `{"status":"ok","plugin":"UnrealMCPBridge","protocolVersion":1}` instead of a connection
    error. This is the one link in the chain nobody has exercised yet.
 4. Once `unreal_ping` works, try `unreal_list_blueprints` to confirm the AssetRegistry
-   query actually enumerates real Blueprints in `AntiVirusSquadUE58`'s Content folder, then
+   query actually enumerates real Blueprints in `ExampleProject`'s Content folder, then
    pick one and try `unreal_list_blueprint_graphs` -> `unreal_read_blueprint_summary` on
    it. Report back anything that looks wrong (wrong parent class names, missing graphs,
    empty pin lists on graphs you know have connections, etc.). Those are the most likely
@@ -196,7 +196,7 @@ This confirms the MCP <-> TCP <-> JSON plumbing is correct on the server side. I
 
 **None that stopped progress.** The one real risk factor (no engine install on the
 machine at all) did not materialize: a stock UE 5.8 launcher install was found at
-`F:\UE_5.8` and successfully used for two independent build verifications. The broken
+`<engine>` and successfully used for two independent build verifications. The broken
 engine source clone was a non-blocking gap (reference material only, per the architecture
 doc) and is being handled outside this task.
 
@@ -234,8 +234,8 @@ UnrealMCP/
       types.ts                     (result shape types mirroring the C++ JSON)
     dist/                          (build output, gitignore-worthy but present/verified)
 
-A:\UnrealProjects\AntiVirusSquadUE58\
-  AntiVirusSquadUE58.uproject     (updated: UnrealMCPBridge added to Plugins[])
+<Project>\
+  ExampleProject.uproject     (updated: UnrealMCPBridge added to Plugins[])
   Plugins\UnrealMCPBridge\        (copy of the plugin above; this is what actually builds/runs)
 ```
 

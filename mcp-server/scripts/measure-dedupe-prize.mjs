@@ -7,8 +7,10 @@
  */
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 
-const SERVER = "F:/MCP/unreal-mcp/mcp-server/dist/index.js";
+const here = dirname(fileURLToPath(import.meta.url));
+const SERVER = join(here, "..", "dist", "index.js");
 
 function client() {
   const child = spawn(process.execPath, [SERVER], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, UNREAL_MCP_PROFILE: "full" } });
@@ -59,7 +61,7 @@ function prize(text) {
   return best;
 }
 
-const BP = "/Game/AntiVirusSquad/_Core/Characters/Players/BP_Player";
+const BP = "/Game/ExampleProject/_Core/Characters/Players/BP_Player";
 const CASES = [
   ["read_class_defaults", "unreal_read_class_defaults", { path: BP }],
   ["read_asset_properties", "unreal_read_asset_properties", { path: BP }],

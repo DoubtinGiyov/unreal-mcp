@@ -71,9 +71,9 @@ namespace
 	 *
 	 * This was ONE hold, and a second call replaced it. That looked tidy and quietly made a whole
 	 * class of ability untestable: anything a person performs by holding two things at once. Aim
-	 * then fire, sprint then jump, aim then vacuum - the last of which is exactly what this was
-	 * being used to test, and it silently could not, because starting the vacuum required aim to
-	 * already be down and pressing the vacuum released it.
+	 * then fire, sprint then jump, aim then siphon - the last of which is exactly what this was
+	 * being used to test, and it silently could not, because starting the siphon required aim to
+	 * already be down and pressing the siphon released it.
 	 *
 	 * Keyed by action so re-pressing the same one extends it rather than stacking, which is what a
 	 * key repeat does, while a different action joins it - which is what a second finger does.
@@ -210,7 +210,7 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleInjectInput(const TSharedPtr<F
 			return MCPResponse::Ok(Result);
 		}
 		return MCPResponse::Fail(Result, TEXT("missing_param"),
-			TEXT("inputAction is required, e.g. \"IA_Vacuum\". Pass action:\"stop\" to release a hold early."));
+			TEXT("inputAction is required, e.g. \"IA_Siphon\". Pass action:\"stop\" to release a hold early."));
 	}
 
 	FString LoadError;

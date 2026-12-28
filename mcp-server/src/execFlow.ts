@@ -51,8 +51,8 @@ export const EXEC_INPUT = /^(execute|exec|in|then)$/i;
  * inputs are Play, PlayFromStart, Stop, Reverse, ReverseFromEnd and SetNewTime. So every execution
  * wire INTO a timeline was invisible, and the consequences were not cosmetic:
  *
- *   - explain_graph reported "VacuumPushedMC [multicast]: nothing wired to it" for an event whose
- *     `then` goes straight into TL_VacuumPushed.PlayFromStart. Live logic, described as dead.
+ *   - explain_graph reported "SiphonPushedMC [multicast]: nothing wired to it" for an event whose
+ *     `then` goes straight into TL_SiphonPushed.PlayFromStart. Live logic, described as dead.
  *   - audit.ts builds liveNodeIds from these same chains, so everything downstream of a timeline
  *     was a dead-node finding.
  *

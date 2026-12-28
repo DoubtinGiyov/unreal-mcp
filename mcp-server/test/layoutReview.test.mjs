@@ -137,7 +137,7 @@ test("a comment box with no text is reported", () => {
 });
 
 test("a titled box is accepted", () => {
-  const titled = { id: "b", title: "Comment", type: "EdGraphNode_Comment", x: 0, y: 0, width: 500, height: 500, text: "Vaccum" };
+  const titled = { id: "b", title: "Comment", type: "EdGraphNode_Comment", x: 0, y: 0, width: 500, height: 500, text: "Siphon" };
   const r = reviewLayout([titled, node("inside", 100, 100)]);
   assert.deepEqual(r.findings.filter((f) => f.kind === "untitledBox"), []);
 });

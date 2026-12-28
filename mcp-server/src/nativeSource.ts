@@ -204,12 +204,12 @@ export interface SearchOptions {
 /**
  * Unreal's class prefixes, and why a search has to know about them.
  *
- * The C++ class is `AAVSGameState`. The editor calls it `AVSGameState`, and so does the
+ * The C++ class is `AExampleGameState`. The editor calls it `ExampleGameState`, and so does the
  * `parentClass` field of every Blueprint derived from it. So the natural chain - read a Blueprint,
  * see its parent, ask where that parent is declared - searched for a name that appears in the source
- * only inside `#include "AVSGameState.h"`:
+ * only inside `#include "ExampleGameState.h"`:
  *
- *   "Source/AntiVirusSquad/AVSGameState.h": ["8 mention: #include \"AVSGameState.generated.h\""]
+ *   "Source/ExampleProject/ExampleGameState.h": ["8 mention: #include \"ExampleGameState.generated.h\""]
  *
  * Two include lines, and not one word about the class. `find_source` is the entry point for the
  * whole C++ half of this server, and it was missing declarations for the most common way a name is
@@ -285,12 +285,12 @@ function searchOnce(
  * Find a symbol, trying Unreal's class prefixes when the plain name only turns up mentions.
  *
  * The retry is gated on "found nothing but mentions" rather than run always, because that is exactly
- * the prefix signature and nothing else looks like it. `AVSGameState` appears in the source only
- * inside `#include "AVSGameState.h"` - two mention lines and no declaration - because the class is
- * `AAVSGameState`. A symbol that IS spelled the way the source spells it finds its own declaration
+ * the prefix signature and nothing else looks like it. `ExampleGameState` appears in the source only
+ * inside `#include "ExampleGameState.h"` - two mention lines and no declaration - because the class is
+ * `AExampleGameState`. A symbol that IS spelled the way the source spells it finds its own declaration
  * on the first pass and never pays for a second.
  *
- * The prefixed name is reported, so a caller sees `AAVSGameState` and can use it: the whole point is
+ * The prefixed name is reported, so a caller sees `AExampleGameState` and can use it: the whole point is
  * that they did not know it, and finding the file without the real name only half solves it.
  */
 export function searchSource(
@@ -311,7 +311,7 @@ export function searchSource(
 
   for (const prefix of UNREAL_PREFIXES) {
     // Deliberately NOT skipping a symbol that already starts with this letter. The case that
-    // prompted all this is AVSGameState, whose class is AAVSGameState - the project's own initials
+    // prompted all this is ExampleGameState, whose class is AExampleGameState - the project's own initials
     // begin with A and the Actor prefix puts another one in front. Skipping felt like an obvious
     // saving and would have left the original failure exactly as it was.
     const prefixed = searchOnce(projectFile, roots, `${prefix}${symbol}`, options);
@@ -328,7 +328,7 @@ export function searchSource(
  * The rows were `{module, dir, kind}` and all three fields were paying for themselves badly:
  *
  *   {"module":"AdvancedSessions",
- *    "dir":"M:\\Unreal Projects\\Anti-VirusSquad\\Plugins\\AdvancedSessions\\Source\\AdvancedSessions",
+ *    "dir":"<Project>\\Plugins\\AdvancedSessions\\Source\\AdvancedSessions",
  *    "kind":"plugin"}
  *
  * Three problems, in ascending order of cost. `kind` is derivable - a directory under `Plugins/`

@@ -6,7 +6,7 @@
  * names contain no spaces, so the most natural query silently matched nothing:
  *
  *   list_blueprints  match "shop upgrade"   ->  0        match "ShopUpgrade"   ->  7
- *   list_variables   match "vacuum charge"  ->  0        match "VacuumCharge"  ->  3
+ *   list_variables   match "siphon charge"  ->  0        match "SiphonCharge"  ->  3
  *
  * An empty result is indistinguishable from "this project has none", so the failure is silent and
  * the caller may conclude the opposite of the truth - which is worse than the wasted call.

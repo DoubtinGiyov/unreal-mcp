@@ -11,7 +11,7 @@ test("a box reaching into the scope is in scope, even if its origin is not", () 
   // contents sit well inside. Filtering boxes by origin reported "no comment box in scope" over
   // fourteen nodes that were inside two of them - work accused of being loose while correctly boxed,
   // where the obvious fix (draw another box) would have made a real overlap out of nothing.
-  const r = reviewLayout([box("b", 3000, 0, 2000, 600, "Vaccum"), node("n", 3400, 200)], { minX: 3300 });
+  const r = reviewLayout([box("b", 3000, 0, 2000, 600, "Siphon"), node("n", 3400, 200)], { minX: 3300 });
   assert.equal(r.stats.commentBoxes, 1);
   assert.deepEqual(r.findings.filter((f) => f.kind === "unboxed"), []);
 });

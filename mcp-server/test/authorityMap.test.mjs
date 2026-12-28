@@ -21,9 +21,9 @@ const index = (units) => new Map(units.map((u) => [u.key, u]));
 function firewallProject() {
   return [
     unit("BP_Player", "TraceInteract", [node("m", "K2Node_Message", "Interacted")]),
-    unit("BP_FireWall", "Interacted", [node("call", "K2Node_CallFunction", "StartRepair")]),
-    unit("BP_FireWall", "StartRepair", [node("timer", "K2Node_CallFunction", "Set Timer by Event")]),
-    unit("BP_FireWall", "UpdateRepairTimer", [
+    unit("BP_ExampleActor", "Interacted", [node("call", "K2Node_CallFunction", "StartRepair")]),
+    unit("BP_ExampleActor", "StartRepair", [node("timer", "K2Node_CallFunction", "Set Timer by Event")]),
+    unit("BP_ExampleActor", "UpdateRepairTimer", [
       node("ev", "K2Node_CustomEvent", "UpdateRepairTimer", [
         { pin: "OutputDelegate", direction: "out", linkedTo: [{ node: "timer", pin: "Delegate" }] },
       ]),
@@ -37,7 +37,7 @@ test("authority is inherited across an interface message, a call and a timer", a
   const callers = buildCallers(units);
   const asked = [];
   const result = await resolveServerAuthority(
-    "BP_FireWall::UpdateRepairTimer",
+    "BP_ExampleActor::UpdateRepairTimer",
     index(units),
     callers,
     async (u) => {
@@ -59,7 +59,7 @@ test("only units on the path back are ever asked about", async () => {
   // per event across the project.
   const units = [...firewallProject(), unit("BP_Unrelated", "SomethingElse", [])];
   const asked = new Set();
-  await resolveServerAuthority("BP_FireWall::UpdateRepairTimer", index(units), buildCallers(units), async (u) => {
+  await resolveServerAuthority("BP_ExampleActor::UpdateRepairTimer", index(units), buildCallers(units), async (u) => {
     asked.add(u.name);
     return u.name === "TraceInteract";
   });
@@ -69,7 +69,7 @@ test("only units on the path back are ever asked about", async () => {
 test("no server RPC anywhere means no authority is claimed", async () => {
   const units = firewallProject();
   const result = await resolveServerAuthority(
-    "BP_FireWall::UpdateRepairTimer",
+    "BP_ExampleActor::UpdateRepairTimer",
     index(units),
     buildCallers(units),
     async () => false

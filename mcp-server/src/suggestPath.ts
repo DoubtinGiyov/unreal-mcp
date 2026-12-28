@@ -3,7 +3,7 @@
  *
  * Guessing a path is the most common way a call fails, and it is the one failure the server can
  * simply look up the answer to. Measured on this project, twice in three calls while doing ordinary
- * work: `/Game/Blueprints/Characters/BP_Player` and `/Game/AntiVirusSquad/_Core/GameModes/GM_Gameplay`
+ * work: `/Game/Blueprints/Characters/BP_Player` and `/Game/ExampleProject/_Core/GameModes/GM_Example`
  * were both wrong, and both had a real asset one lookup away.
  *
  * What that costs without this:

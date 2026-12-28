@@ -5,8 +5,8 @@
 // about what might go wrong; a line in the PIE log is a thing that DID. So the log is a labelled
 // test set, and the honest question is how much of it the static checks already cover.
 //
-// This exists because of one miss. review_blueprint returned 35 findings for PC_Gameplay and not
-// one of them was the null GM_Gameplay read the game logs twice a session - the check looked at
+// This exists because of one miss. review_blueprint returned 35 findings for PC_Example and not
+// one of them was the null GM_Example read the game logs twice a session - the check looked at
 // Cast nodes and this project caches the GameMode in a variable. That gap was invisible until the
 // two sources were put side by side, which nothing did.
 //
@@ -28,7 +28,7 @@ import { auditProject } from "../dist/audit.js";
 import { readFileSync } from "node:fs";
 
 const bridge = new UnrealBridgeClient();
-const prefix = process.argv[2] ?? "/Game/AntiVirusSquad";
+const prefix = process.argv[2] ?? "/Game/ExampleProject";
 
 const ping = await bridge.send("ping", {});
 const logPath = logFileFor(ping.projectFile ?? "");
@@ -140,7 +140,7 @@ if (missed.length > 0) {
       "  that only fails on a second machine - which is where the checks that do fire all live.\n" +
       "\n" +
       "  Worth acting on here: a miss whose CAUSE is visible in the graph even though the null is\n" +
-      "  not. BP_FireWall was one - the guard was a Branch with both arms wired to the same node,\n" +
+      "  not. BP_ExampleActor was one - the guard was a Branch with both arms wired to the same node,\n" +
       "  which is now branch-decides-nothing."
   );
 }

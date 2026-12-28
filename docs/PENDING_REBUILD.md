@@ -58,7 +58,7 @@ each is cast and null-checked rather than trusted. (The first draft of this used
 and `.Get()`; reading the engine header is what caught it.)
 
 **Why:** a whole-graph relayout moves nodes and leaves comment boxes where they are. Measured in
-`GM_Gameplay`: 63 of 206 nodes at x=0, only 21 distinct x values across a 6928-unit span — column
+`GM_Example`: 63 of 206 nodes at x=0, only 21 distinct x values across a 6928-unit span — column
 grid output — and **eleven** boxes left naming empty rectangles, `Countdown` and `Win Screen`
 among them. Once the nodes have moved, nothing in their positions or their wiring says which box
 used to own them. `NodesUnderComment` is the only surviving record, so this is what makes the repair
@@ -70,7 +70,7 @@ possible: move the box back over the nodes it still lists, rather than deleting 
    boxes that hold none carry no `holds` key at all.
 2. Cross-check one box: every id in `holds` should be a node whose x/y is inside that box's extent.
    A graph nobody has relaid out should agree exactly.
-3. Read `GM_Gameplay`. The eleven boxes `review_layout` reports as `emptyBox` are the interesting
+3. Read `GM_Example`. The eleven boxes `review_layout` reports as `emptyBox` are the interesting
    case — if their `holds` lists are populated, the stranded nodes are recoverable and the repair
    can be built. **If those lists are empty too, the record did not survive and the boxes can only
    be deleted, not restored.** That question is open until this runs.
@@ -93,7 +93,7 @@ That default is right in the editor and wrong as an end state. A Blueprint whose
 renamed keeps compiling with warning rows for pins the user cannot even see; `refresh_blueprint`
 does not clear them, `cleanup_blueprint` does not touch them, the engine exposes no bulk API for them
 (`DisableOrphanPins` is a read-only CVar, so it cannot be flipped at runtime either), and no bridge
-command can remove a pin at all. This was found on `UMG_ShipSquadInfo` in the AdAstra project:
+command can remove a pin at all. This was found on `UMG_ExampleInfo` in an example project:
 renaming `m_ShipType` / `m_EquipmentGroup` / `m_Equipment` on the child widget left the parent's
 three `Create Widget` nodes holding the old pins, six compile errors that rewiring fixed and nine
 orphan warnings nothing could clear.
@@ -112,8 +112,8 @@ orphan warnings nothing could clear.
 **Done, 2026-12-24: compiled and verified.** Built with `RunUAT BuildPlugin` against UE 5.6
 (public engine APIs only, the editor untouched) and installed engine-wide by copying
 `UnrealMCPBridge/Source` and the packaged `Binaries/Win64` into
-`<Engine>/Engine/Plugins/Marketplace/UnrealMCPBridge`. Verified live on `UMG_ShipSquadInfo` in the
-AdAstra project, which had nine orphaned pins left by a child-widget variable rename:
+`<Engine>/Engine/Plugins/Marketplace/UnrealMCPBridge`. Verified live on `UMG_ExampleInfo` in the
+example project, which had nine orphaned pins left by a child-widget variable rename:
 `orphanedPinsRemoved: 9`, and the recompile went from nine warnings to `errorCount: 0,
 warningCount: 0`. The sweep also proved reachable through `run_batch` on a server that predated the
 parameter, because `run_batch` step params are passed through untyped.
@@ -142,17 +142,17 @@ copy was 83 lines behind this repo, so a rebuild would have compiled the old sou
 success while changing nothing.
 
 ```
-Copy-Item -Recurse -Force UnrealMCPBridge "M:\Unreal Projects\Anti-VirusSquad\Plugins\"
+Copy-Item -Recurse -Force UnrealMCPBridge "<Project>/Plugins/"
 ```
 
 **Then rebuild, with the editor closed:**
 
 ```
-"M:/Unreal/UE_5.6/Engine/Build/BatchFiles/Build.bat" AVSEditor Win64 Development -Project="<the .uproject>" -WaitMutex
+"<engine>/Engine/Build/BatchFiles/Build.bat" <Project>Editor Win64 Development -Project="<the .uproject>" -WaitMutex
 ```
 
-The editor currently in use is **UE 5.6** (`M:\Unreal\UE_5.6`), not the 5.8 install on `F:`. Build
-against the one the project actually opens with.
+Build against the engine version the project actually opens with, not another one that happens to be
+installed on the machine.
 
 To confirm which copy a project has, grep it rather than assuming:
 
@@ -170,14 +170,14 @@ A comment box IS a node, though, and its text is its comment. So `set_node_comme
 node id retitles it, which is what `auto_layout_graph` leaves you needing: it names a box after the
 entry event it found ("Event BeginPlay"), and the house style wants a feature name. Measured on
 BP_TrailerDirector and BP_TrailerFighter today — both went from an auto-named box to "Start The
-Round" and "Fight The Nearest Virus" that way.
+Round" and "Fight The Nearest Enemy" that way.
 
 What still needs the rebuild is GROWING a box. Without `resize_comment_box` the only way to bring a
 stray node inside is to move the NODE, which is fine for one or two and wrong for a system.
 
 ## What the missing resize_comment_box is actually blocking
 
-Measured across the AVS project today, not estimated. `review_layout` reports "N nodes ... are wired
+Measured across the project today, not estimated. `review_layout` reports "N nodes ... are wired
 into X. They belong in that box: widen it to cover them, or move them inside it" in six places. A
 comment box can be MOVED without disturbing its contents (the API moves the box only, unlike dragging
 it in the editor), so the first question for each was whether sliding the box covers the strays using
@@ -189,8 +189,8 @@ groups at once:
 | BP_AntlineCable | "take a look and figure it out (it should be affecting how cable lights up)" | 891 wide, 136 tall |
 | BP_BaseEnemy | "BeginPlay" | 603 wide |
 | BP_DataDropOffStation | "Replicated outline (doesn't actually replicate lmao)" | 336 wide |
-| BP_FireWall | "Event Tick" | 224 tall |
-| BP_FireWall | "Event End Interaction'" | 112 tall |
+| BP_ExampleActor | "Event Tick" | 224 tall |
+| BP_ExampleActor | "Event End Interaction'" | 112 tall |
 | BP_Player | "Begin Play" | needs +224 right, but its leftmost node is at -2000 so moving orphans it |
 
 So this is six real findings across five Blueprints, every one waiting on the same missing action, and

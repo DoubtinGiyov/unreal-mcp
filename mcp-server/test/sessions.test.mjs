@@ -32,8 +32,8 @@ const pins = (map) => async (_path, _graph, nodeId) => map[nodeId] ?? [];
 test("hosting on LAN while searching online is reported", async () => {
   const review = await reviewSessions(
     [
-      graph("WB_HostButton", [call("h", "Create Kronos Match", "hp"), params("hp", "Make Kronos Host Params")]),
-      graph("WB_ServerList", [call("s", "Find Kronos Matches", "sp"), params("sp", "Make Kronos Search Params")]),
+      graph("WB_HostButton", [call("h", "Create Example Match", "hp"), params("hp", "Make Example Host Params")]),
+      graph("WB_ServerList", [call("s", "Find Example Matches", "sp"), params("sp", "Make Example Search Params")]),
     ],
     pins({ hp: [{ name: "bIsLanMatch", defaultValue: "true" }], sp: [{ name: "bIsLanQuery", defaultValue: "False" }] })
   );
@@ -60,12 +60,12 @@ test("abandoned menu code does not raise an alarm", async () => {
   // A shipping project's lobby is full of dead session nodes from earlier attempts. One button in
   // the project this came from had 46 dead nodes, including a whole earlier generation.
   const nodes = [
-    call("live", "Create Kronos Match", "lp"),
-    params("lp", "Make Kronos Host Params"),
+    call("live", "Create Example Match", "lp"),
+    params("lp", "Make Example Host Params"),
     call("dead", "Create Session", "dp"),
     params("dp", "Make Host Params"),
-    call("find", "Find Kronos Matches", "fp"),
-    params("fp", "Make Kronos Search Params"),
+    call("find", "Find Example Matches", "fp"),
+    params("fp", "Make Example Search Params"),
   ];
   const review = await reviewSessions(
     [graph("WB_HostButton", nodes, ["live", "find"])],
@@ -81,8 +81,8 @@ test("abandoned menu code does not raise an alarm", async () => {
 test("two live host buttons configured differently are reported", async () => {
   const review = await reviewSessions(
     [
-      graph("WB_MainMenu", [call("a", "Create Kronos Match", "ap"), params("ap", "Make Kronos Host Params")]),
-      graph("WB_ServerList", [call("b", "Create Kronos Match", "bp"), params("bp", "Make Kronos Host Params")]),
+      graph("WB_Menu", [call("a", "Create Example Match", "ap"), params("ap", "Make Example Host Params")]),
+      graph("WB_ServerList", [call("b", "Create Example Match", "bp"), params("bp", "Make Example Host Params")]),
     ],
     pins({ ap: [{ name: "bIsLanMatch", defaultValue: "False" }], bp: [{ name: "bIsLanMatch", defaultValue: "true" }] })
   );
@@ -95,8 +95,8 @@ test("params that come from a variable are not guessed at", async () => {
   // Reporting "LAN=undefined" as a mismatch would be inventing a finding.
   const review = await reviewSessions(
     [
-      graph("WB_HostButton", [call("h", "Create Kronos Match")]),
-      graph("WB_ServerList", [call("s", "Find Kronos Matches")]),
+      graph("WB_HostButton", [call("h", "Create Example Match")]),
+      graph("WB_ServerList", [call("s", "Find Example Matches")]),
     ],
     pins({})
   );
@@ -105,7 +105,7 @@ test("params that come from a variable are not guessed at", async () => {
 
 test("hosting with nothing that ever searches is worth saying once", async () => {
   const review = await reviewSessions(
-    [graph("WB_HostButton", [call("h", "Create Kronos Match", "hp"), params("hp", "Make Kronos Host Params")])],
+    [graph("WB_HostButton", [call("h", "Create Example Match", "hp"), params("hp", "Make Example Host Params")])],
     pins({ hp: [{ name: "bIsLanMatch", defaultValue: "true" }] })
   );
   assert.ok(review.findings.some((f) => f.check === "session-host-without-search"));

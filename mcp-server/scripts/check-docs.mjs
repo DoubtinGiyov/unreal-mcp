@@ -275,7 +275,7 @@ for (const row of rows) {
 
 // --- no links to somebody's hard drive ---------------------------------------------------------
 //
-// The root README shipped a `file:///f:/Projects/...` link to the author's own machine, in the file
+// The root README shipped a `file:///<drive>:/Projects/...` link to the author's own machine, in the file
 // a newcomer reads first, where it is worse than a missing link: it looks like a working reference.
 // It survived because nothing checked, and it was found by cloning the repo somewhere else and
 // reading it as a stranger would.

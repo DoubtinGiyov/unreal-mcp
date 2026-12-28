@@ -7,8 +7,8 @@ import { findReplicationFlagFaults } from "../dist/replicationFlag.js";
 const PROJECT = [
   { name: "BP_PlaceableBase", parentClass: "Actor", replicates: false, replicatedVariables: ["a", "b", "c", "d"] },
   { name: "BP_Turret", parentClass: "BP_PlaceableBase_C", replicates: false, replicatedVariables: ["a", "b", "c", "d", "e", "f", "g", "h", "i"] },
-  { name: "BP_Player", parentClass: "BP_BaseCharacter_C", replicates: true, replicatedVariables: ["h1", "h2"] },
-  { name: "BP_FireWall", parentClass: "Actor", replicates: true, replicatedVariables: ["r1"] },
+  { name: "BP_Player", parentClass: "BP_ExampleCharacter_C", replicates: true, replicatedVariables: ["h1", "h2"] },
+  { name: "BP_ExampleActor", parentClass: "Actor", replicates: true, replicatedVariables: ["r1"] },
   { name: "BP_Prop", parentClass: "Actor", replicates: false, replicatedVariables: [] },
 ];
 
@@ -18,7 +18,7 @@ test("both offenders are reported and neither control is", () => {
 });
 
 test("a replicating Actor with replicated variables is exactly right", () => {
-  // BP_FireWall's parent is a plain Actor and it replicates, so this is not flagging everything
+  // BP_ExampleActor's parent is a plain Actor and it replicates, so this is not flagging everything
   // descended from Actor.
   const found = findReplicationFlagFaults([PROJECT[3]]);
   assert.deepEqual(found, []);

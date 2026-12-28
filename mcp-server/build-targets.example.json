@@ -1,0 +1,15 @@
+{
+  "_comment": "Copy this file to build-targets.json (git-ignored) and edit the paths for your machine. Engine and project locations are specific to one machine, so only the example lives in the repo. build-engines.mjs refuses to run without build-targets.json. Include the project you ACTUALLY WORK IN: a project that is not a target never receives a plugin improvement, and nothing says so - the editor keeps answering, on whatever binary it was last built with.",
+  "targets": [
+    {
+      "name": "5.6",
+      "engine": "C:/Program Files/Epic Games/UE_5.6",
+      "project": "C:/UnrealProjects/YourProject/YourProject.uproject"
+    },
+    {
+      "name": "5.8",
+      "engine": "C:/Program Files/Epic Games/UE_5.8",
+      "project": "C:/UnrealProjects/YourProject/YourProject.uproject"
+    }
+  ]
+}

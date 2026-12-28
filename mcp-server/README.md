@@ -215,7 +215,7 @@ table cannot quietly go stale the way the standing instructions did.
 | `minimal` | 4339 | ten tools, fixed, for a small local model |
 | `core` | 13362 | the authoring spine |
 | `lazy` | 13669 | `core` plus deferred groups |
-| `full` | 54004 | everything, for a model that can afford it |
+| `full` | 54006 | everything, for a model that can afford it |
 <!-- costs:end -->
 
 The three flagship journeys — a bug, a feature and a change, each run from the sentence a person
@@ -492,11 +492,6 @@ declare a variable of is decoration: `struct:<Name>` and `enum:<Name>`, accepted
 string is (`unreal_add_variable`, `unreal_create_function` inputs and outputs, and struct fields,
 so structs can nest). Both resolve by short asset name or full path, and `struct:` also resolves
 native engine structs.
-
-The mapping this produced for the project it was built on is written up in
-[docs/AVS_SKIN_SYSTEM.md](../docs/AVS_SKIN_SYSTEM.md) - two systems, which one is dead and the
-evidence for saying so, and one hypothesis that was tested and found wrong before anything was
-changed.
 
 ### UMG: Widget Blueprints and the screens built from them
 

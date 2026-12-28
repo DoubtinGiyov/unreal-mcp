@@ -21,7 +21,7 @@ function handBuilt(count) {
 }
 
 test("a column grid is reported once, not once per symptom", () => {
-  // 44 of this project's 76 long wires are in ONE graph, and they are not 44 faults. GM_Gameplay was
+  // 44 of this project's 76 long wires are in ONE graph, and they are not 44 faults. GM_Example was
   // relaid out into a column grid, which moved every node and left eleven comment boxes naming
   // systems that had gone.
   const r = reviewLayout(grid(60, 6));
@@ -30,7 +30,7 @@ test("a column grid is reported once, not once per symptom", () => {
 });
 
 test("a hand-shaped graph is not accused", () => {
-  // Measured: GM_Gameplay sits at 9.8 nodes per distinct X, every other graph in the project between
+  // Measured: GM_Example sits at 9.8 nodes per distinct X, every other graph in the project between
   // 1.1 and 2.0. The gap is what makes this checkable rather than a matter of taste.
   assert.ok(!kinds(reviewLayout(handBuilt(120))).includes("machineLaidOut"));
 });

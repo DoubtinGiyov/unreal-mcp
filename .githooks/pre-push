@@ -87,7 +87,8 @@ if [ ! -f build-targets.json ]; then
   echo ""
   echo "pre-push: REFUSED - build-targets.json is missing, so the C++ cannot be compiled here."
   echo "          A C++ change that does not build lands on the next 'npm run build:engines', which"
-  echo "          is the rebuild the doctor asks for after a crash. Configure a target, or push with"
+  echo "          is the rebuild the doctor asks for after a crash. Copy build-targets.example.json"
+  echo "          to build-targets.json and fill in your engine and project paths, or push with"
   echo "          --no-verify if you have verified it another way."
   exit 1
 fi

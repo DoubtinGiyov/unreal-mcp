@@ -14,9 +14,9 @@ Status: **complete and live-verified.** Released as
   plugin loader did not.
 - **Live-verified against a real running UE 5.6 editor: 21 of 21 checks passed**, including the
   full write round trip and the incremental index staying fresh with no editor restart.
-- Engine used: `M:\Unreal\UE_5.6`, reporting `5.6.0-43139311+++UE5+Release-5.6`.
-  Test project: `A:\UnrealProjects\UnrealMCPTest56` (fresh minimal project, not a duplicate of the
-  5.8 game project, whose content is already 5.8-serialized and unsafe to open in 5.6).
+- Engine used: a stock UE 5.6 install, reporting `5.6.0-43139311+++UE5+Release-5.6`.
+  Test project: a fresh minimal project, not a duplicate of the
+  5.8 game project, whose content is already 5.8-serialized and unsafe to open in 5.6.
 
 ## The bug live verification caught
 
@@ -66,9 +66,9 @@ comment prose (the source of truth had newer em-dash cleanup). **No functional d
 ### 2. Isolated plugin package build
 
 ```
-M:\Unreal\UE_5.6\Engine\Build\BatchFiles\RunUAT.bat BuildPlugin ^
-  -Plugin="A:\UnrealProjects\UnrealMCPTest56\Plugins\UnrealMCPBridge\UnrealMCPBridge.uplugin" ^
-  -Package="F:\rb\56" -TargetPlatforms=Win64
+"<engine>\Engine\Build\BatchFiles\RunUAT.bat" BuildPlugin ^
+  -Plugin="<Project>\Plugins\UnrealMCPBridge\UnrealMCPBridge.uplugin" ^
+  -Package="<output dir>" -TargetPlatforms=Win64
 ```
 
 `Result: Succeeded`, `BUILD SUCCESSFUL`, `ExitCode=0`. All five translation units compiled and
@@ -120,7 +120,7 @@ out of `MCPCommandHandler.cpp` and `MCPProjectIndex.cpp` rather than guessed.
 | Error handling | A bad function name returns a structured `function_not_found` error, and the editor stays responsive afterward |
 
 The created Blueprint persisted to disk as a real 32,465-byte
-`Content/_MCPTest56/BP_Verify56.uasset`, so the write path produced actual serialized content
+`<Project>/Content/_MCPTest56/BP_Verify56.uasset`, so the write path produced actual serialized content
 rather than only in-memory state.
 
 The incremental-index checks matter most. That was the highest-risk unverified claim in the project
@@ -128,7 +128,7 @@ when M3 was written, and it now holds on both engine versions.
 
 ## Leftover test content
 
-`A:\UnrealProjects\UnrealMCPTest56\Content\_MCPTest56\BP_Verify56` is left in place as evidence of
+`<Project>/Content/_MCPTest56/BP_Verify56` is left in place as evidence of
 the verified round trip, matching the precedent set by the 5.8 test project's `_MCPTest` folder.
 It is an isolated scratch folder in a throwaway project.
 

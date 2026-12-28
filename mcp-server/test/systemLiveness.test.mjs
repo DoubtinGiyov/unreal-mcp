@@ -84,9 +84,9 @@ test("an animation Blueprint's graphs are never reported dead", () => {
   // every one was wrong. Detected by the presence of an AnimGraph rather than by parentClass,
   // because the parent is usually the project's own C++ anim instance.
   const r = findDeadGraphs([
-    { blueprint: "ABP_Hero", graphName: "AnimGraph", nodes: [], parentClass: "AVSAnimInstance" },
-    { blueprint: "ABP_Hero", graphName: "Locomotion", nodes: [], parentClass: "AVSAnimInstance" },
-    { blueprint: "ABP_Hero", graphName: "Transition", nodes: [], parentClass: "AVSAnimInstance" },
+    { blueprint: "ABP_Hero", graphName: "AnimGraph", nodes: [], parentClass: "ExampleAnimInstance" },
+    { blueprint: "ABP_Hero", graphName: "Locomotion", nodes: [], parentClass: "ExampleAnimInstance" },
+    { blueprint: "ABP_Hero", graphName: "Transition", nodes: [], parentClass: "ExampleAnimInstance" },
     { blueprint: "BP_Other", graphName: "EventGraph", nodes: [{ type: "K2Node_Event", title: "Event BeginPlay" }] },
     { blueprint: "BP_Other", graphName: "ReallyUncalled", nodes: [] },
   ]);
@@ -142,7 +142,7 @@ test("an event dispatcher signature is not an abandoned function", () => {
   // project counted as an abandoned function.
   //
   // Measured on the real project: 88 of 552 became 52 of 511 once they were excluded. BP_Player went
-  // from 13 dead graphs to 3 and GM_Gameplay from 10 to 1, so 41% of what this section reported was
+  // from 13 dead graphs to 3 and GM_Example from 10 to 1, so 41% of what this section reported was
   // a normal dispatcher.
   //
   // The exclusion happens where the graphs are gathered, because that is the only place the variable

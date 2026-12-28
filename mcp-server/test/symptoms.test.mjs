@@ -16,7 +16,7 @@ import { matchSymptoms, SYMPTOMS } from "../dist/symptoms.js";
 
 test("the sentence this whole index exists for reaches the tool that finds the bug", () => {
   // Verified end to end against the editor: 3 calls, 2,715 tokens from this sentence to
-  // check_data_tables naming DT_Upgrades rows Weapon_MachineGun and Vacuum_VirusController with a
+  // check_data_tables naming DT_Upgrades rows Weapon_MachineGun and SiphonController with a
   // null UpgradeClass - which is exactly why those upgrades cannot appear in a shop.
   const found = matchSymptoms("upgrades aren't showing up in the shop");
   assert.ok(found, "the report has to match something");
@@ -329,7 +329,7 @@ test("a spawn that never happens is routed to the two places that decide it", ()
   // so the sentence fell through to the generic answer every unmatched sentence gets. A tool that
   // names its own symptom and cannot be reached by it is a route with nothing pointing down it.
   //
-  // The sentence is a bug that exists in this project: GM_TutGameplay leaves DefaultPawnClass at the
+  // The sentence is a bug that exists in this project: GM_Tutorial leaves DefaultPawnClass at the
   // engine default, so the tutorial opens on a floating camera.
   const found = matchSymptoms("the tutorial level doesn't spawn a player");
   assert.ok(found, "the sentence matched nothing");

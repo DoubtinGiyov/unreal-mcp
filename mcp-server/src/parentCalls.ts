@@ -8,12 +8,12 @@
  *
  * The one that produced this check:
  *
- *     BP_BaseCharacter.BeginPlay   Add Component by Class -> Set VacuumableComp
+ *     BP_ExampleCharacter.BeginPlay   Add Component by Class -> Set SiphonableComp
  *     BP_Player.BeginPlay          overrides it, no Parent: BeginPlay
  *
- * VacuumableComp was therefore null on every player on every machine, and the log filled with
- * "Accessed None trying to read property VacuumableComp" 54 times a session. The feature that
- * component drives - being vacuumed by another player - could never work, and nothing about the
+ * SiphonableComp was therefore null on every player on every machine, and the log filled with
+ * "Accessed None trying to read property SiphonableComp" 54 times a session. The feature that
+ * component drives - being siphoned by another player - could never work, and nothing about the
  * child's graph looked wrong.
  *
  * ## Why this is worth reporting even though overriding is legal
@@ -116,11 +116,11 @@ export function findUncalledParentEvents(input: OverrideCheckInput): ParentCallF
     // acting on and one that might be deliberate, and it was learned by working both cases by hand
     // on a real game.
     //
-    // BP_Player overrides BeginPlay without calling Parent, and BP_BaseCharacter's BeginPlay is the
-    // only place VacuumableComp is ever set - while BP_Player reads it and calls two functions on
+    // BP_Player overrides BeginPlay without calling Parent, and BP_ExampleCharacter's BeginPlay is the
+    // only place SiphonableComp is ever set - while BP_Player reads it and calls two functions on
     // it. That is decisive: the component is None on the player and those calls do nothing.
     //
-    // PC_Gameplay, PC_Lobby and PC_MainMenu do the same thing against PC_Base, whose BeginPlay
+    // PC_Example, PC_Lobby and PC_Menu do the same thing against PC_Base, whose BeginPlay
     // creates the root layout widget - and none of them reads MyRootLayout or anything else it
     // sets. There the omission may well be deliberate, and "fixing" it could add a second widget or
     // a duplicate input mapping. Same check, same shape, opposite right answer.
@@ -172,10 +172,10 @@ export function findUncalledParentEvents(input: OverrideCheckInput): ParentCallF
       // one finding contradicted each other, and the actionable one was the wrong one. A model reads
       // `fix` and acts.
       //
-      // Measured on the real project this is developed against: PC_Lobby, PC_Gameplay and
-      // PC_MainMenu all skip PC_Base's BeginPlay, and following the old fix text would have been a
+      // Measured on the real project this is developed against: PC_Lobby, PC_Example and
+      // PC_Menu all skip PC_Base's BeginPlay, and following the old fix text would have been a
       // mistake in all three. What that chain sets is MyRootLayout - written once, and across 181
-      // Blueprints read by NOTHING - and the function that would consume it, PushAVSWidget, has one
+      // Blueprints read by NOTHING - and the function that would consume it, PushExampleWidget, has one
       // call site which is itself dead. It is a replaced UI system, not a missing call. Adding the
       // parent call would not fix a bug; it would put an unused widget back on screen.
       //

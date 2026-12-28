@@ -314,7 +314,7 @@ await step("put one in the level", "unreal_spawn_actor",
 // InternalPromptForCheckoutAndSave and sat on it. Every call after that timed out.
 //
 // Worth recording because the window title did NOT change: the editor still read
-// "UnrealMCPTest56 - Unreal Editor" while blocked, so the dialog-naming diagnostic in
+// "<Project> - Unreal Editor" while blocked, so the dialog-naming diagnostic in
 // bridgeClient.ts would not have caught this one. It catches the dialogs that own the main window,
 // like Restore Packages, and not the ones that do not.
 

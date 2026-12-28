@@ -74,9 +74,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design.
 Across the surface — 156 tools, grouped by the job rather than the API they call — this is how you
 understand a project you did not write, find bugs in plain English, build features and prove they
 compile, turn and fix C++, author UMG, materials, Data Tables, levels and actors, and observe the game
-while it runs. The full reference is in [mcp-server/README.md](mcp-server/README.md), and the numbers
-behind these claims are measured against a real 339-Blueprint, 1,195-graph game — see
-[docs/PROJECT_AUDIT.md](docs/PROJECT_AUDIT.md).
+while it runs. The full reference is in [mcp-server/README.md](mcp-server/README.md).
 
 ## Quickstart
 

@@ -129,7 +129,7 @@ export function placeNewNodes(
     //
     // Six systems placed this way turned the guide feature into a strip 4120 wide and 9664 TALL,
     // which its owner opened and said was still not organised. Fixing it by hand meant relaying the
-    // six stages into two rows of three; the same shape his own code has, where 756 nodes sit in
+    // six stages into two rows of three; the same shape a hand-built graph has, where 756 nodes sit in
     // 17264 x 12692 rather than in a ribbon.
     //
     // So a batch goes to the RIGHT of the last row while that row is still shorter than the work is

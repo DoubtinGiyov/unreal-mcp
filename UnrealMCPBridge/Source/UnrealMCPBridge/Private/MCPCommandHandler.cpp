@@ -747,7 +747,7 @@ UClass* FMCPCommandHandler::ResolveClassByName(const FString& ClassName, FString
 	//
 	// The comment above says the prefixes are a fallback "for a caller who writes the C++ spelling",
 	// and adding a prefix is the opposite of what that needs. Somebody who has read a header has
-	// `ACharacter`, `AAVSGameState`, `UUserWidget` - and every one of those failed, because
+	// `ACharacter`, `AExampleGameState`, `UUserWidget` - and every one of those failed, because
 	// UClass::GetName() carries no prefix and the resolver only ever tried making the name longer.
 	//
 	// ACharacter failing is the sharp end of it. It is the most common class name in Unreal C++, it
@@ -773,7 +773,7 @@ UClass* FMCPCommandHandler::ResolveClassByName(const FString& ClassName, FString
 	}
 
 	// A Blueprint's generated class is its asset name plus "_C", and the name that appears in a
-	// graph - "Cast To GM_Gameplay" - is the asset name. Trying the suffix here means the name a
+	// graph - "Cast To GM_Example" - is the asset name. Trying the suffix here means the name a
 	// caller actually has in hand resolves, rather than only the one the engine uses internally.
 	if (!ClassName.EndsWith(TEXT("_C")))
 	{
@@ -1658,7 +1658,7 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleReadBlueprintGraphSummary(cons
 			// What the box SAYS. GetNodeTitle returns "Comment" for every one of them, so a caller
 			// could see that a graph had 77 boxes and not one of their names.
 			//
-			// Those names are how a person navigates a large graph - Vaccum, Inputs, Healing,
+			// Those names are how a person navigates a large graph - Siphon, Inputs, Healing,
 			// Spawn Ping - and they are the difference between a box that groups nodes and a box
 			// that explains them. Without this, "does this system have a titled box?" is
 			// unanswerable, and so is "what systems does this Blueprint contain?"
@@ -1667,7 +1667,7 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleReadBlueprintGraphSummary(cons
 			// Which nodes the box BELIEVES it holds, which is not always which nodes sit inside it.
 			//
 			// A whole-graph relayout moves nodes and leaves comment boxes where they are. Measured
-			// in this project's GM_Gameplay: 63 of 206 nodes at x=0, only 21 distinct x values
+			// in this project's GM_Example: 63 of 206 nodes at x=0, only 21 distinct x values
 			// across a 6928-unit span - column-grid output - and eleven comment boxes left naming
 			// empty rectangles, "Countdown" and "Win Screen" among them.
 			//
@@ -2493,7 +2493,7 @@ TSharedRef<FJsonObject> FMCPCommandHandler::AddNodeCore(UBlueprint* Blueprint, U
 			// Naming the class was already the good half - it turns "not found" into "not found
 			// HERE" - and the missing half is that `className` is what changes where it looks.
 			// Calling a function on another Blueprint is routine (a GameMode calling something on
-			// the pawn it just spawned), and that failed here against AVSBaseGameMode while the
+			// the pawn it just spawned), and that failed here against ExampleBaseGameMode while the
 			// function sat on BP_Player_C.
 			TSharedRef<FJsonObject> NotFound = MakeErrorResponse(FString::Printf(
 				TEXT("function_not_found: %s was looked for on %s. If it belongs to another class, pass ")
@@ -2593,8 +2593,8 @@ TSharedRef<FJsonObject> FMCPCommandHandler::AddNodeCore(UBlueprint* Blueprint, U
 				NewNode = SetNode;
 			}
 		}
-		// A variable on ANOTHER object, read through a cast - "get ServerSkinMemory off the
-		// AVS_GameInstance we just cast to". Without this a graph can only ever touch its own
+		// A variable on ANOTHER object, read through a cast - "get ServerStateCache off the
+		// ExampleGameInstance we just cast to". Without this a graph can only ever touch its own
 		// Blueprint's variables, which rules out most of what real Blueprints do: every cast
 		// followed by a Get or a Set is this shape, and it is one of the commonest in the engine.
 		//
@@ -2608,7 +2608,7 @@ TSharedRef<FJsonObject> FMCPCommandHandler::AddNodeCore(UBlueprint* Blueprint, U
 			{
 				return MakeErrorResponse(FString::Printf(
 					TEXT("class_not_found: %s. Pass the class that DECLARES the variable, e.g. ")
-					TEXT("\"AVS_GameInstance_C\" or a full /Game path."), *OwnerClassName));
+					TEXT("\"ExampleGameInstance_C\" or a full /Game path."), *OwnerClassName));
 			}
 			if (!OwnerClass->FindPropertyByName(VarFName))
 			{
@@ -2662,12 +2662,12 @@ TSharedRef<FJsonObject> FMCPCommandHandler::AddNodeCore(UBlueprint* Blueprint, U
 			// PlayerState, a controller reads the GameState - and the variable then belongs to THAT
 			// class, not to the Blueprint the graph lives in. The old message described what was
 			// searched and left the reader to discover `ownerClass` from the schema. Measured on
-			// this project: building a pawn graph that reads PS_Gameplay::AssignedSkinID failed
+			// this project: building a pawn graph that reads PS_Example::AssignedSkinID failed
 			// exactly this way and cost a round trip that the parameter name would have saved.
 			return MakeErrorResponse(FString::Printf(
 				TEXT("variable_not_found: %s is not a variable of this Blueprint and no inherited property has ")
 				TEXT("that name. If it belongs to ANOTHER class - reading a PlayerState, a GameState, a ")
-				TEXT("component - pass ownerClass with that class, e.g. ownerClass: \"PS_Gameplay_C\", and wire ")
+				TEXT("component - pass ownerClass with that class, e.g. ownerClass: \"PS_Example_C\", and wire ")
 				TEXT("the object into the node's `self` pin."),
 				*VariableName));
 		}
@@ -5551,8 +5551,8 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleSetGameSettings(const TSharedP
 // exists only on the server, so a client casting to one fails every time, silently, and every node
 // after the cast never runs. In a real project that pattern appeared 24 times.
 //
-// Answering it by name would be a guess - the project's own GameModes are called AVSBaseGameMode
-// and GM_Gameplay, neither of which contains "GameModeBase", while something called
+// Answering it by name would be a guess - the project's own GameModes are called ExampleBaseGameMode
+// and GM_Example, neither of which contains "GameModeBase", while something called
 // GameModeHelperWidget is not a GameMode at all. Reflection knows; a regex is pretending.
 TSharedRef<FJsonObject> FMCPCommandHandler::HandleDescribeClass(const TSharedPtr<FJsonObject>& Params)
 {
@@ -8050,7 +8050,7 @@ static void DescribeBTNode(const UBTNode* Node, int32 Depth, TArray<TSharedPtr<F
 //
 // This exists because of a real bug hunt that should have been one call and was nine. The report was
 // "the skin you pick in the lobby is not the one you get in the match". The answer turned out to be a
-// single fact - ServerSkinMemory is READ in one place and WRITTEN in none, so the lookup that decides
+// single fact - ServerStateCache is READ in one place and WRITTEN in none, so the lookup that decides
 // which skin you keep always misses - and establishing that fact meant opening nine Blueprints one at
 // a time and grepping each one's graphs. A frontier model would have paid the same nine round trips
 // for the same one sentence.
@@ -8060,8 +8060,8 @@ static void DescribeBTNode(const UBTNode* Node, int32 Depth, TArray<TSharedPtr<F
 // Nothing in Unreal warns about it, and it is invisible from any single asset - which is exactly why
 // it needs a project-wide answer rather than a per-Blueprint one.
 //
-// Cast-and-set is why this cannot be narrowed to the declaring Blueprint and its children: GM_Gameplay
-// reaches AVS_GameInstance's variable through a cast, and any scan that only looked at the owner would
+// Cast-and-set is why this cannot be narrowed to the declaring Blueprint and its children: GM_Example
+// reaches ExampleGameInstance's variable through a cast, and any scan that only looked at the owner would
 // have reported zero of everything and been confidently wrong.
 // Can execution reach this node from an event at all?
 //
@@ -8397,7 +8397,7 @@ TSharedRef<FJsonObject> FMCPCommandHandler::HandleTraceFunctionCalls(const TShar
 					// Which class the called function belongs to.
 					//
 					// The match is on NAME, so "who calls AddPlayer" answered with a HUD widget's AddPlayer
-					// alongside the vacuum component's - same word, unrelated function, no way to tell them
+					// alongside the siphon component's - same word, unrelated function, no way to tell them
 					// apart in the reply. That sent a real investigation down the wrong path for several
 					// calls. Narrowing the match instead would be worse: a caller usually knows only the
 					// name, and a substring search that quietly drops the one they meant is the failure this

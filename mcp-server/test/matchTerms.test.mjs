@@ -5,7 +5,7 @@ import { matchTerms, matchesAllTerms } from "../dist/matchTerms.js";
 
 test("a space no longer means no match", () => {
   // Measured before the change: list_blueprints match "shop upgrade" returned 0 and "ShopUpgrade"
-  // returned 7; list_variables match "vacuum charge" returned 0 and "VacuumCharge" returned 3.
+  // returned 7; list_variables match "siphon charge" returned 0 and "SiphonCharge" returned 3.
   // Asset names contain no spaces, so the most natural query was the one guaranteed to fail.
   const haystack = "BP_ShopUpgrade /Game/Upgrades/BP_ShopUpgrade Actor";
   assert.equal(matchesAllTerms(haystack, matchTerms("shop upgrade")), true);
@@ -27,7 +27,7 @@ test("it is a superset: nothing that matched before stops matching", () => {
 
 test("every term has to be there, or it is not a match", () => {
   const haystack = "BP_ShopUpgrade /Game/Upgrades/BP_ShopUpgrade Actor";
-  assert.equal(matchesAllTerms(haystack, matchTerms("shop vacuum")), false);
+  assert.equal(matchesAllTerms(haystack, matchTerms("shop siphon")), false);
   assert.equal(matchesAllTerms(haystack, matchTerms("zzz nothing")), false);
 });
 

@@ -22,8 +22,8 @@
  * chain, the two settings contradict each other inside one asset, which is the same standard the
  * GameMode pawn check is held to.
  *
- * The controls matter as much as the finding: BP_Player and BP_FireWall both replicate and both
- * declare replicated variables, and BP_FireWall's parent is a plain Actor - so this is not simply
+ * The controls matter as much as the finding: BP_Player and BP_ExampleActor both replicate and both
+ * declare replicated variables, and BP_ExampleActor's parent is a plain Actor - so this is not simply
  * flagging everything whose parent is Actor.
  */
 

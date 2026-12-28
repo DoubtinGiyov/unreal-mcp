@@ -60,10 +60,10 @@ UnrealMCP/
 ```
 
 ## Target dev project
-Duplicated from `M:\Unreal Projects\AntiVirusSquadUE58` to `A:\UnrealProjects\AntiVirusSquadUE58`
-(source-only copy, Binaries/Intermediate/Saved excluded, regenerated on first build).
+Developed against a copy of a real game project, placed under the local project tree the developer
+builds in (source-only copy, Binaries/Intermediate/Saved excluded, regenerated on first build).
 
 ## Engine reference source
-Shallow clone of `EpicGames/UnrealEngine` branch `5.8` at `A:\UnrealEngineSource\UnrealEngine-5.8`,
+Shallow clone of `EpicGames/UnrealEngine` branch `5.8`, kept outside this repo,
 used only as a local reference while writing the plugin, not a build dependency for end users.
 

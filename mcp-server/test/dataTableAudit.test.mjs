@@ -242,7 +242,7 @@ test("two rows sharing a class reference are reported; two sharing an icon are n
     { rowName: "Survival_MobileAgent", values: { UpgradeClass: "/Script/Engine.BlueprintGeneratedClass'/Game/U/BP_BulletSize.BP_BulletSize_C'", Icon: "/Script/Engine.Texture2D'/Game/T/heart.heart'" } },
     { rowName: "Stat_HealthNum", values: { UpgradeClass: "/Script/Engine.BlueprintGeneratedClass'/Game/U/BP_Health.BP_Health_C'", Icon: "/Script/Engine.Texture2D'/Game/T/a.a'" } },
     { rowName: "Stat_HealSpeed", values: { UpgradeClass: "/Script/Engine.BlueprintGeneratedClass'/Game/U/BP_Heal.BP_Heal_C'", Icon: "/Script/Engine.Texture2D'/Game/T/b.b'" } },
-    { rowName: "Stat_VacuumPush", values: { UpgradeClass: "/Script/Engine.BlueprintGeneratedClass'/Game/U/BP_Push.BP_Push_C'", Icon: "/Script/Engine.Texture2D'/Game/T/c.c'" } },
+    { rowName: "Stat_SiphonPush", values: { UpgradeClass: "/Script/Engine.BlueprintGeneratedClass'/Game/U/BP_Push.BP_Push_C'", Icon: "/Script/Engine.Texture2D'/Game/T/c.c'" } },
   ];
 
   const result = await auditDataTables(

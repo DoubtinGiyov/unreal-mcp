@@ -17,7 +17,7 @@
 // they change; the point is to notice when a quoted figure stops describing the project, not to
 // freeze the project. Anything past the tolerance is reported with both numbers so a person decides.
 //
-// Usage: node scripts/measure-layout.mjs [--json]   (needs an editor open on the AVS project)
+// Usage: node scripts/measure-layout.mjs [--json]   (needs an editor open on the project)
 
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -49,8 +49,8 @@ const CONVENTIONS = [
   { key: "boxedAboveNodes", label: "graph size at which boxing is the norm", expect: 50, tolerance: 0.25 },
 ];
 
-const BP = "/Game/AntiVirusSquad/_Core/Characters/Players/BP_Player";
-const PREFIX = "/Game/AntiVirusSquad";
+const BP = "/Game/ExampleProject/_Core/Characters/Players/BP_Player";
+const PREFIX = "/Game/ExampleProject";
 
 function call(tool, args) {
   const out = execFileSync("node", [join(here, "call-tool.mjs"), tool, JSON.stringify(args), "--full"], {
@@ -73,7 +73,7 @@ const problems = [];
 const rows = [];
 
 // The hand-maintained half of BP_Player: the graph every one of these figures was taken from.
-// maxY 9000 is the boundary between his work and the generated system below it.
+// maxY 9000 is the boundary between the hand-placed work and the generated system below it.
 const hand = call("unreal_review_layout", { path: BP, maxY: 9000 });
 for (const c of CLAIMS) {
   const actual = hand[c.key];

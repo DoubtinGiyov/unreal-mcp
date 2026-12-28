@@ -6,7 +6,7 @@ import { isEntryType } from "./entryTypes.js";
  * A model can add correct nodes and leave a graph that reads as scrambled wire, and nothing in this
  * tool noticed. It took a human opening BP_Player to say so: *"it's like taking headphones and you
  * scramble the wires... if someone looks at this, it's gonna be like, this is AI, bro."* Sixty nodes
- * had gone in at invented coordinates, across four regions, overlapping 154 of his own nodes.
+ * had gone in at invented coordinates, across four regions, overlapping 154 of the project's own nodes.
  *
  * Correctness was never the problem - it compiled, it ran. The problem is that disorderly work costs
  * the person who has to edit it next, and no amount of "remember to be tidy" survives the moment a
@@ -15,7 +15,7 @@ import { isEntryType } from "./entryTypes.js";
  * So the conventions are checked instead of remembered. Every rule here came from measuring a graph
  * a person maintains by hand, not from taste:
  *
- *   - **Flow runs rightward.** His 369 execution wires had 0 running backwards; the ones added by a
+ *   - **Flow runs rightward.** The 369 execution wires had 0 running backwards; the ones added by a
  *     model had 4. Those counts read 306 and 44 until this file learned that a Branch's second exec
  *     output is called "else" - about a fifth of every graph's execution wiring was invisible, and
  *     the four backward wires in the generated system had been hiding in it the whole time.
@@ -23,7 +23,7 @@ import { isEntryType } from "./entryTypes.js";
  *     positions, but you can place nodes so the wire has a straight run. A chain that jumps left
  *     makes the reader backtrack, and enough of those is what spaghetti is.
  *   - **Nothing is stacked.** Two nodes at the same coordinates are invisible until one is dragged.
- *   - **Every system is in a comment box.** In his graphs each system - Vaccum, Inputs, Healing,
+ *   - **Every system is in a comment box.** In a hand-maintained graph each system - Siphon, Inputs, Healing,
  *     Spawn Ping - sits in a titled box, and the prose lives on the box. A loose node belongs to
  *     nothing, and in the editor a box OWNS what is inside it, so a node outside the box is left
  *     behind when the box is moved.
@@ -99,7 +99,7 @@ export interface LayoutFinding {
   suggest?: Array<{ x: number; y: number; width: number; height: number; text: string }>;
   /**
    * Boxes that were ONE or two nodes away from being drawable, and which node is in the way.
-   * Measured on BP_FireWall: three systems each blocked by a single node, reported as silence.
+   * Measured on BP_ExampleActor: three systems each blocked by a single node, reported as silence.
    */
   almost?: string[];
 }
@@ -190,12 +190,12 @@ const ANIM_STATE_TYPE = /^Anim(State|Graph|Notify)/i;
  * were tested against the project before being written, and both fail:
  *
  *   - **Aspect ratio.** Across 51 graphs of 30+ nodes the median is 1.63, but legitimate graphs run
- *     to 0.30 (WBP_SettingsMenu), 0.54 (WB_Event) and 0.55 (PC_MainMenu). The generated feature was
+ *     to 0.30 (WBP_SettingsMenu), 0.54 (WB_Event) and 0.55 (PC_Menu). The generated feature was
  *     0.43 - inside the normal range. Any threshold catching it also condemns three hand-built
- *     graphs, and the only graph below all of them is GM_Gameplay at 0.14, which machineLaidOut
+ *     graphs, and the only graph below all of them is GM_Example at 0.14, which machineLaidOut
  *     already reports for a better reason.
  *
- *   - **Systems per column.** Stacking is the house style, not a fault: WB_MainMenu puts 15
+ *   - **Systems per column.** Stacking is the house style, not a fault: WB_Menu puts 15
  *     top-level systems in one column, WB_Event 10, BP_Turret 7, and BP_Player averages 5.9 across
  *     its 41. The generated feature had SIX. It was doing exactly what the project does.
  *
@@ -241,7 +241,7 @@ function splitByEntry(cluster: LayoutNode[]): Array<{ title: string; nodes: Layo
     // than along it - a Self-Reference emits "out self -> SomeNode.self". So every variable Get,
     // Self reference and bit of maths hanging under a system was claimed by nobody, and then blocked
     // that system's own box as a stranger. Measured: Self-Reference was the single blocker for
-    // "Power On" and "Power Off" in BP_AntlineCable and for "Start Repair" in BP_FireWall - the same
+    // "Power On" and "Power Off" in BP_AntlineCable and for "Start Repair" in BP_ExampleActor - the same
     // name three times over, which is what a systematic miss looks like rather than a coincidence.
     //
     // Repeated until stable, because a getter can feed a getter. Only PURE nodes: anything with an
@@ -331,7 +331,7 @@ function safeBoxAround(
         (n.y as number) <= box.y + box.height
     );
     if (strangers.length > 0) {
-      // Remember the closest miss. Measured on BP_FireWall, three of its systems were blocked by a
+      // Remember the closest miss. Measured on BP_ExampleActor, three of its systems were blocked by a
       // SINGLE node standing in the way, and the tool said nothing at all - the caller could not
       // tell "impossible" from "one node short". Naming the blocker is the difference between a
       // refusal and a next step.
@@ -678,7 +678,7 @@ export function reviewLayout(nodes: LayoutNode[], options: LayoutOptions = {}): 
   // the middle of its own chain means the reader has to hunt for the beginning before following
   // anything.
   //
-  // Measured across BP_Player and BP_FireWall as they stand: 51 systems, 0 violations, so this is a
+  // Measured across BP_Player and BP_ExampleActor as they stand: 51 systems, 0 violations, so this is a
   // convention the project keeps universally - which is what makes a violation worth reporting,
   // unlike the aspect-ratio and boxes-hold-two-systems rules that were dropped for accusing work
   // already right.
@@ -766,10 +766,10 @@ export function reviewLayout(nodes: LayoutNode[], options: LayoutOptions = {}): 
   // K2Node_FunctionEntry is an entry type and boxed functions do get findings. Boxing inside a
   // function simply starts at a size:
   //
-  //   with boxes:    GetVacuumableObject 83, BackpackMaterialVelocity 28, stickDriftFix 28,
-  //                  CheckPlayersData 26, VaccumObjects 24, VacuumEnergyDrain 16
+  //   with boxes:    GetSiphonableObject 83, ExampleMaterialVelocity 28, inputDriftFix 28,
+  //                  CheckPlayerState 26, SiphonObjects 24, SiphonEnergyDrain 16
   //   without:       everything from 22 nodes down - TakeDamage 22, SpawnTutorialData 21,
-  //                  GetSensitivity 21, VacuumPush 20, and twenty more
+  //                  GetSensitivity 21, SiphonPush 20, and twenty more
   //
   // So the threshold is about 24 nodes, and it makes sense: a function is ALREADY a named unit, so
   // a box round the whole of a small one explains nothing the title does not.
@@ -843,7 +843,7 @@ export function reviewLayout(nodes: LayoutNode[], options: LayoutOptions = {}): 
       // A function's whole body is not an unboxed system - the graph IS the box.
       //
       // Auditing function graphs for the first time produced findings like "62 nodes starting at
-      // GetVacuumableObject are in no comment box": a cluster rooted at the FunctionEntry node,
+      // GetSiphonableObject are in no comment box": a cluster rooted at the FunctionEntry node,
       // covering the entire contents of that function's graph. Boxing all of it and titling it after
       // the function says nothing the graph's own name does not. It is the same redundancy as six
       // inner boxes repeating "Tutorial Guide" inside a box called Guide Arrows, at graph scale.
@@ -925,11 +925,11 @@ export function reviewLayout(nodes: LayoutNode[], options: LayoutOptions = {}): 
   // --- was this graph laid out by a machine? ---
   //
   // 44 of this project's 76 long wires are in ONE graph, and they are not 44 faults. They are one:
-  // GM_Gameplay was relaid out into a column grid, which moved every node and left eleven comment
+  // GM_Example was relaid out into a column grid, which moved every node and left eleven comment
   // boxes naming systems that had gone. Listing the symptoms one per wire is the same failure the
   // unboxed check had, where 76 loose nodes were really seven systems.
   //
-  // The signature separates cleanly rather than by taste. Nodes per distinct X: GM_Gameplay 9.8,
+  // The signature separates cleanly rather than by taste. Nodes per distinct X: GM_Example 9.8,
   // every other graph in the project between 1.1 and 2.0. And 63 of its 206 nodes share a single X,
   // where hand-built graphs have at most 4. Both are required, because either alone could describe
   // a tidy graph that happens to align.
@@ -1022,7 +1022,7 @@ export function reviewLayout(nodes: LayoutNode[], options: LayoutOptions = {}): 
   // --- boxes that group without naming ---
   //
   // Half the convention is the box; the other half is what it says. In this project every system
-  // carries a name a person navigates by - Vaccum, Inputs, Healing, Spawn Ping - and an untitled box
+  // carries a name a person navigates by - Siphon, Inputs, Healing, Spawn Ping - and an untitled box
   // draws a rectangle round some nodes while explaining nothing about them.
   // --- a titled box with nothing in it ---
   //
@@ -1042,7 +1042,7 @@ export function reviewLayout(nodes: LayoutNode[], options: LayoutOptions = {}): 
   //
   // VERTICAL SPRAWL is not checked either - measured and rejected, and this one looked strong going
   // in. Systems in this project are almost flat: the median exec chain spans 48 units top to bottom
-  // in BP_Player and 80 in BP_FireWall, so a chain 688 tall stands out by a factor of fourteen.
+  // in BP_Player and 80 in BP_ExampleActor, so a chain 688 tall stands out by a factor of fourteen.
   //
   // It stands out because it BRANCHES. Every system in either graph spanning 300 or more contains at
   // least one Branch, and the spread tracks how many: one Branch gives about 400, two give 304,
@@ -1057,14 +1057,14 @@ export function reviewLayout(nodes: LayoutNode[], options: LayoutOptions = {}): 
   // looked like the obvious missing rule: a comment box captures by overlap, so a box straddling two
   // systems drags foreign nodes when it moves. But 16 of BP_Player's 65 leaf boxes hold several
   // entry events, and every one of them is deliberate - "Aim Server" holds BeginAim and EndAim,
-  // "Start/End Vaccum" holds both halves by name, "Regeneration Cooldowns" holds HealthRegen and
+  // "Start/End Siphon" holds both halves by name, "Regeneration Cooldowns" holds HealthRegen and
   // EnergyRegen. A box is drawn round a FEATURE, and a feature has a beginning and an end, or a
   // server half and a client half. The rule would have accused a quarter of the correctly-organised
   // boxes in the largest graph here, which is the same failure as the aspect-ratio rule.
   //
   // A DUPLICATE box title is deliberately not checked, having been measured and rejected. Seven
   // exist across three graphs, and none is a fault: WB_ShopSlot's three pairs are each offset by
-  // exactly +1296, a copied UI block, and BP_Player's "Vaccum"/"Vacuum Push" pairs are separate
+  // exactly +1296, a copied UI block, and BP_Player's "Siphon"/"Siphon Push" pairs are separate
   // populated systems that happen to share a name. Emptiness is the signal that actually separates
   // leftover from real - the one duplicate worth removing was empty, and this check already had it.
   for (const b of sized) {
@@ -1083,10 +1083,10 @@ export function reviewLayout(nodes: LayoutNode[], options: LayoutOptions = {}): 
     //
     // The general rule stands and is not being overturned: a knot is a bend in a wire, and a box
     // drawn round one usually describes no system. Measured, knot-only boxes are rare - exactly one
-    // across 105 boxes in BP_Player and BP_VirusData.
+    // across 105 boxes in BP_Player and BP_ExampleData.
     //
-    // That one is not debris. "Is Vacuuming Data" and "Is Not Vacuuming Data" sit at the same x with
-    // the same width, stacked inside "Set Vacuuming Data VFX": one label per branch of a condition,
+    // That one is not debris. "Is Siphoning Data" and "Is Not Siphoning Data" sit at the same x with
+    // the same width, stacked inside "Set Siphoning Data VFX": one label per branch of a condition,
     // each drawn round the reroute on its path. The first also holds a SpawnActor so it never
     // tripped the check; the second holds only its knot, and advising its deletion would delete half
     // the pair and leave the remaining label meaningless.
@@ -1101,7 +1101,7 @@ export function reviewLayout(nodes: LayoutNode[], options: LayoutOptions = {}): 
     if (pairedLabel) continue;
     // When the graph is already reported as relaid out, its stranded boxes ARE that fault.
     //
-    // Measured: 14 empty-box findings across the project and 11 of them in GM_Gameplay, which
+    // Measured: 14 empty-box findings across the project and 11 of them in GM_Example, which
     // already carries a machineLaidOut finding whose own words are "the long wires and stranded
     // boxes here are one fault, not many". Listing all eleven beside it contradicts the sentence
     // that explains them - the same enumeration problem the long-wire check was capped for, missed

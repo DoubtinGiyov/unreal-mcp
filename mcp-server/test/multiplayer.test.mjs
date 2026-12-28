@@ -19,19 +19,19 @@ test("a server event setting an unreplicated variable is flagged", () => {
   // keeps the old value, and the symptom is "it works for the host".
   const findings = reviewMultiplayer(
     [
-      node("e", "K2Node_CustomEvent", "Server_VacuumPressed", ["s"]),
-      node("s", "K2Node_VariableSet", "SET bVacuumOn", []),
+      node("e", "K2Node_CustomEvent", "Server_SiphonPressed", ["s"]),
+      node("s", "K2Node_VariableSet", "SET bSiphonOn", []),
       // Something reads it, which is what makes replication the right answer. Without this read the
       // check now reaches its other conclusion - the variable is dead and replicating it would pay
       // network for a value nobody looks at - and this test asserts the replication wording, so the
       // fixture has to be the case it describes.
-      node("g", "K2Node_VariableGet", "Get bVacuumOn", []),
+      node("g", "K2Node_VariableGet", "Get bSiphonOn", []),
     ],
-    [{ name: "bVacuumOn", replicated: false }]
+    [{ name: "bSiphonOn", replicated: false }]
   );
   const finding = findings.find((f) => f.check === "server-writes-unreplicated");
   assert.ok(finding, `expected the bug to be caught, got ${ids(findings).join(", ")}`);
-  assert.equal(finding.variable, "bVacuumOn");
+  assert.equal(finding.variable, "bSiphonOn");
   assert.match(finding.message, /no client will ever see it/i);
   // The fix has to name the tool that performs it, not just the concept. A fix reading "mark it
   // Replicated" leaves a model with nothing to call, so it hands the work back to the person who
@@ -43,10 +43,10 @@ test("a server event setting an unreplicated variable is flagged", () => {
 test("the same variable, replicated, is not flagged", () => {
   const findings = reviewMultiplayer(
     [
-      node("e", "K2Node_CustomEvent", "Server_VacuumPressed", ["s"]),
-      node("s", "K2Node_VariableSet", "SET bVacuumOn", []),
+      node("e", "K2Node_CustomEvent", "Server_SiphonPressed", ["s"]),
+      node("s", "K2Node_VariableSet", "SET bSiphonOn", []),
     ],
-    [{ name: "bVacuumOn", replicated: true }]
+    [{ name: "bSiphonOn", replicated: true }]
   );
   assert.deepEqual(findings, []);
 });
@@ -143,7 +143,7 @@ test("a client-side cast to a GameMode is flagged", () => {
   const findings = findServerOnlyCasts(
     [
       node("e", "K2Node_CustomEvent", "KillPlayerClient", ["c"]),
-      node("c", "K2Node_DynamicCast", "Cast To GM_Gameplay", ["s"]),
+      node("c", "K2Node_DynamicCast", "Cast To GM_Example", ["s"]),
       node("s", "K2Node_CallFunction", "SpawnSpectator", []),
     ],
     isGameMode,
@@ -158,7 +158,7 @@ test("a client-side cast to a GameMode is flagged", () => {
 test("a GameMode casting to a GameMode is not flagged", () => {
   // The owner is server-only too, so there is no client for it to fail on.
   const findings = findServerOnlyCasts(
-    [node("c", "K2Node_DynamicCast", "Cast To GM_Gameplay", [])],
+    [node("c", "K2Node_DynamicCast", "Cast To GM_Example", [])],
     isGameMode,
     true
   );
@@ -176,7 +176,7 @@ test("a cast behind Switch Has Authority is not flagged", () => {
         title: "Switch Has Authority",
         connectedPins: [{ pin: "Authority", direction: "out", linkedTo: [{ node: "c", pin: "execute" }] }],
       },
-      node("c", "K2Node_DynamicCast", "Cast To GM_Gameplay", []),
+      node("c", "K2Node_DynamicCast", "Cast To GM_Example", []),
     ],
     isGameMode,
     false
@@ -194,7 +194,7 @@ test("the Remote branch of Switch Has Authority is still flagged", () => {
         title: "Switch Has Authority",
         connectedPins: [{ pin: "Remote", direction: "out", linkedTo: [{ node: "c", pin: "execute" }] }],
       },
-      node("c", "K2Node_DynamicCast", "Cast To GM_Gameplay", []),
+      node("c", "K2Node_DynamicCast", "Cast To GM_Example", []),
     ],
     isGameMode,
     false
@@ -214,9 +214,9 @@ test("a cast to something that is not server-only is left alone", () => {
 test("the same target is reported once, not once per cast node", () => {
   const findings = findServerOnlyCasts(
     [
-      node("c1", "K2Node_DynamicCast", "Cast To GM_Gameplay", []),
-      node("c2", "K2Node_DynamicCast", "Cast To GM_Gameplay", []),
-      node("c3", "K2Node_DynamicCast", "Cast To GM_Gameplay", []),
+      node("c1", "K2Node_DynamicCast", "Cast To GM_Example", []),
+      node("c2", "K2Node_DynamicCast", "Cast To GM_Example", []),
+      node("c3", "K2Node_DynamicCast", "Cast To GM_Example", []),
     ],
     isGameMode,
     false
@@ -231,7 +231,7 @@ test("the finding names the chain that reaches the cast", () => {
     [
       node("e", "K2Node_CustomEvent", "KillPlayerClient", ["m"]),
       node("m", "K2Node_CallFunction", "Disable Movement", ["c"]),
-      node("c", "K2Node_DynamicCast", "Cast To GM_Gameplay", []),
+      node("c", "K2Node_DynamicCast", "Cast To GM_Example", []),
     ],
     isGameMode,
     false
@@ -242,7 +242,7 @@ test("the finding names the chain that reaches the cast", () => {
 
 test("a cast no entry point reaches is still reported, without inventing a chain", () => {
   const findings = findServerOnlyCasts(
-    [node("c", "K2Node_DynamicCast", "Cast To GM_Gameplay", [])],
+    [node("c", "K2Node_DynamicCast", "Cast To GM_Example", [])],
     isGameMode,
     false
   );
@@ -416,7 +416,7 @@ test("a cast to a class reference is looked up under the class's real name", asy
   assert.equal(classNameFromCastTitle("Cast To BP_ShopUpgrade Class"), "BP_ShopUpgrade");
   assert.equal(classNameFromCastTitle("Cast To UserWidget Class"), "UserWidget");
   assert.equal(classNameFromCastTitle("Cast To BP_Player"), "BP_Player", "an ordinary cast is untouched");
-  assert.equal(classNameFromCastTitle("Cast To AVSGameState"), "AVSGameState");
+  assert.equal(classNameFromCastTitle("Cast To ExampleGameState"), "ExampleGameState");
 });
 
 test("only a trailing 'Class' is stripped, and only when something precedes it", async () => {
@@ -471,12 +471,12 @@ test("a cast under a server-only custom event is not a finding, whatever the eve
     {
       id: "cast",
       type: "K2Node_DynamicCast",
-      title: "Cast To GM_Gameplay",
+      title: "Cast To GM_Example",
       connectedPins: [{ pin: "execute", direction: "in", linkedTo: [{ node: "ev", pin: "then" }] }],
     },
   ];
 
-  const found = findServerOnlyCasts(nodes, (name) => name === "GM_Gameplay", false);
+  const found = findServerOnlyCasts(nodes, (name) => name === "GM_Example", false);
   assert.deepEqual(found, [], "a server-only chain cannot fail a GameMode cast");
 });
 
@@ -493,12 +493,12 @@ test("the same cast under a multicast event IS a finding", () => {
     {
       id: "cast",
       type: "K2Node_DynamicCast",
-      title: "Cast To GM_Gameplay",
+      title: "Cast To GM_Example",
       connectedPins: [{ pin: "execute", direction: "in", linkedTo: [{ node: "ev", pin: "then" }] }],
     },
   ];
 
-  const found = findServerOnlyCasts(nodes, (name) => name === "GM_Gameplay", false);
+  const found = findServerOnlyCasts(nodes, (name) => name === "GM_Example", false);
   assert.equal(found.length, 1, "a chain that runs on clients still fails there");
 });
 
@@ -513,12 +513,12 @@ test("an older plugin sends no runsOn, and the name heuristic still carries it",
     {
       id: "cast",
       type: "K2Node_DynamicCast",
-      title: "Cast To GM_Gameplay",
+      title: "Cast To GM_Example",
       connectedPins: [{ pin: "execute", direction: "in", linkedTo: [{ node: "ev", pin: "then" }] }],
     },
   ];
 
-  assert.deepEqual(findServerOnlyCasts(nodes, (n) => n === "GM_Gameplay", false), []);
+  assert.deepEqual(findServerOnlyCasts(nodes, (n) => n === "GM_Example", false), []);
 });
 
 test("a server write nobody reads is dead state, not a replication bug", () => {
@@ -579,7 +579,7 @@ test("a server write something does read keeps the replication remedy", () => {
 });
 
 test("an unused RepNotify does not claim the variable is read by nobody", async () => {
-  // PS_Gameplay.bHasFinishedCutscene was reported as "dead state ... read by nobody". It is written
+  // PS_Example.bHasFinishedCutscene was reported as "dead state ... read by nobody". It is written
   // by PC_Lobby and read by GM_Lobby - this check sees one Blueprint, and a PlayerState field
   // written by one Blueprint and read by another is the normal shape of that class.
   //

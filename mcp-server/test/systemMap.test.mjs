@@ -209,27 +209,27 @@ test("no graph is ever read: the map must stay cheap", async () => {
 
 test("many similar reasons collapse into one sentence", async () => {
   // Measured on a real project: one asset carried twenty-four reasons, sixteen of them
-  // "has variable <name> matching vacuum". That is the payload being mostly repetition of its own
+  // "has variable <name> matching siphon". That is the payload being mostly repetition of its own
   // field names, priced per call.
-  const hit = (kind, name) => ({ path: "/Game/BP_Vacuum", name, kind });
+  const hit = (kind, name) => ({ path: "/Game/BP_Siphon", name, kind });
   const bridge = fakeBridge({
     search_project: () => ({
       hits: [
-        { path: "/Game/BP_Vacuum", name: "BP_Vacuum", kind: "blueprint" },
-        hit("function", "VacuumObjects"),
-        hit("function", "VacuumPush"),
-        hit("function", "GetVacuumable"),
-        hit("function", "VacuumTick"),
-        hit("variable", "VacuumTimer"),
-        hit("variable", "BaseVacuumStrength"),
-        hit("variable", "VacuumAngle"),
-        hit("variable", "VacuumSize"),
-        hit("variable", "VacuumSpeed"),
+        { path: "/Game/BP_Siphon", name: "BP_Siphon", kind: "blueprint" },
+        hit("function", "SiphonObjects"),
+        hit("function", "SiphonPush"),
+        hit("function", "GetSiphonable"),
+        hit("function", "SiphonTick"),
+        hit("variable", "SiphonTimer"),
+        hit("variable", "BaseSiphonStrength"),
+        hit("variable", "SiphonAngle"),
+        hit("variable", "SiphonSize"),
+        hit("variable", "SiphonSpeed"),
       ],
     }),
   });
-  const map = await mapSystem(bridge, "vacuum");
-  const node = map.assets.find((a) => a.name === "BP_Vacuum");
+  const map = await mapSystem(bridge, "siphon");
+  const node = map.assets.find((a) => a.name === "BP_Siphon");
   assert.ok(node, "the asset was not mapped");
   assert.ok(node.summary, `no summary produced from ${JSON.stringify(node.reasons)}`);
   // Named examples plus a count, rather than one line per match.
@@ -300,7 +300,7 @@ test("a texture pulled in as a dependency is not part of the system", async () =
   // Found by asking the map a real question on a real project. "the countdown never shows up"
   // returned, THIRD AND FOURTH in the recommended reading order, two assets called "14" and "5" -
   // genuine assets at /Game/ThirdParty/XP/14 and /5, both Texture2D, in the map only because
-  // GM_Gameplay happens to reference them. A model following that order opens a texture before it
+  // GM_Example happens to reference them. A model following that order opens a texture before it
   // opens BP_Player.
   //
   // A system map answers "what makes this work and what would I break". A texture has no behaviour,
@@ -406,14 +406,14 @@ test("the concept itself, alone, matches", () => {
 });
 
 test("a derived form is part of the system, which is why the rule is not just equality", () => {
-  // GetVacuumable IS part of the vacuum system, and BPI_Damageable is how half of Unreal names an
+  // GetSiphonable IS part of the siphon system, and BPI_Damageable is how half of Unreal names an
   // interface. A rule strict enough to reject "Barrel" must still accept these - and the first
   // version did not, which an existing test caught because its fixture happened to contain
-  // GetVacuumable.
+  // GetSiphonable.
   //
-  // The distinguishing fact is not prefix-ness: "bar" is a prefix of "barrel" exactly as "vacuum" is
-  // of "vacuumable". It is that -able builds a word from another and -rel does not.
-  assert.equal(matchesAsWord("GetVacuumable", "vacuum"), true);
+  // The distinguishing fact is not prefix-ness: "bar" is a prefix of "barrel" exactly as "siphon" is
+  // of "siphonable". It is that -able builds a word from another and -rel does not.
+  assert.equal(matchesAsWord("GetSiphonable", "siphon"), true);
   assert.equal(matchesAsWord("BPI_Damageable", "damage"), true);
   assert.equal(matchesAsWord("SpawnerSettings", "spawn"), true);
   assert.equal(matchesAsWord("TurretBarrelLoc", "bar"), false, "and Barrel is still not a bar");
@@ -460,10 +460,10 @@ test("the strictness that made this rule exist still holds", async () => {
 });
 
 test("a derived form still counts, on the last word only", async () => {
-  // GetVacuumable IS the vacuum system and BPI_Damageable is how half of Unreal names an interface,
+  // GetSiphonable IS the siphon system and BPI_Damageable is how half of Unreal names an interface,
   // so the suffix rule has to survive. It applies to the final word: otherwise "shopping upgrade"
   // would reach ShopUpgrade through a suffix on a word that is not the one being matched.
-  assert.equal(matchesAsWord("GetVacuumable", "vacuum"), true);
+  assert.equal(matchesAsWord("GetSiphonable", "siphon"), true);
   assert.equal(matchesAsWord("BPI_Damageable", "damage"), true);
   assert.equal(matchesAsWord("BP_ShopUpgrade", "shopping upgrade"), false);
 });

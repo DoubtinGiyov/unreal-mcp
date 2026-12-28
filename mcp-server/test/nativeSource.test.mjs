@@ -209,15 +209,15 @@ test("the module list drops the three things it was spelling on every row", () =
   // String.raw, because these are Windows paths. "\P" is not an escape sequence, so a plain string
   // literal silently drops every separator - and the test would then be measuring nothing.
   const roots = [
-    { module: "MyGame", dir: String.raw`M:\Projects\MyGame\Source\MyGame`, kind: "project" },
-    { module: "Kronos", dir: String.raw`M:\Projects\MyGame\Plugins\KronosV8\Source\Kronos`, kind: "plugin" },
+    { module: "MyGame", dir: String.raw`D:\Projects\MyGame\Source\MyGame`, kind: "project" },
+    { module: "Example", dir: String.raw`D:\Projects\MyGame\Plugins\ExampleV8\Source\Example`, kind: "plugin" },
   ];
-  const map = modulesByName(roots, String.raw`M:\Projects\MyGame`);
+  const map = modulesByName(roots, String.raw`D:\Projects\MyGame`);
   assert.deepEqual(map, {
     MyGame: "Source/MyGame",
     // The plugin FOLDER is not the module name, which is why the path cannot simply be derived from
     // the name and has to be carried.
-    Kronos: "Plugins/KronosV8/Source/Kronos",
+    Example: "Plugins/ExampleV8/Source/Example",
   });
   // kind is gone because the first path segment already says it - the same rule that assigned it.
   assert.ok(!JSON.stringify(map).includes("plugin"));
@@ -234,7 +234,7 @@ test("a module outside the project keeps a path that still works", () => {
   // A relative path that escapes upward would be worse than the absolute one it replaced.
   const map = modulesByName(
     [{ module: "Shared", dir: String.raw`D:\Common\Shared`, kind: "plugin" }],
-    String.raw`M:\Projects\MyGame`
+    String.raw`D:\Projects\MyGame`
   );
   assert.equal(map.Shared, "D:/Common/Shared");
 });
@@ -266,22 +266,22 @@ test("ordering within a file is preserved, because rank is the product", () => {
 });
 
 test("a Blueprint's parentClass finds its C++ class, prefix and all", () => {
-  // The chain this fixes: read a Blueprint, see parentClass "AVSGameState", ask where that is
-  // declared. The C++ class is AAVSGameState, so the plain search found the name only inside
-  // #include "AVSGameState.h" - two mention lines and not one word about the class. find_source is
+  // The chain this fixes: read a Blueprint, see parentClass "ExampleGameState", ask where that is
+  // declared. The C++ class is AExampleGameState, so the plain search found the name only inside
+  // #include "ExampleGameState.h" - two mention lines and not one word about the class. find_source is
   // the entry point for the whole C++ half of this server.
   const root = mkdtempSync(join(tmpdir(), "unreal-prefix-"));
   mkdirSync(join(root, "Source", "Game"), { recursive: true });
   writeFileSync(join(root, "Source", "Game", "Game.Build.cs"), "// module");
   writeFileSync(
-    join(root, "Source", "Game", "AVSGameState.h"),
-    ['#include "AVSGameState.generated.h"', "", "class GAME_API AAVSGameState : public AGameStateBase {", "};"].join("\n")
+    join(root, "Source", "Game", "ExampleGameState.h"),
+    ['#include "ExampleGameState.generated.h"', "", "class GAME_API AExampleGameState : public AGameStateBase {", "};"].join("\n")
   );
   const projectFile = join(root, "Game.uproject");
   const roots = findSourceRoots(projectFile);
 
-  const found = searchSource(projectFile, roots, "AVSGameState");
-  assert.equal(found.foundAs, "AAVSGameState", "the real name is reported, not just the file");
+  const found = searchSource(projectFile, roots, "ExampleGameState");
+  assert.equal(found.foundAs, "AExampleGameState", "the real name is reported, not just the file");
   assert.ok(
     found.matches.some((m) => m.kind === "class"),
     "the declaration is found, not only the include line"
@@ -289,7 +289,7 @@ test("a Blueprint's parentClass finds its C++ class, prefix and all", () => {
 });
 
 test("a symbol already starting with the prefix letter is still retried", () => {
-  // The case that prompted this: AVSGameState begins with A because the project's initials do, and
+  // The case that prompted this: ExampleGameState begins with A because the project's initials do, and
   // the Actor prefix puts another A in front. Skipping a symbol that already starts with the prefix
   // letter felt like an obvious saving and would have left the original failure exactly as it was.
   const root = mkdtempSync(join(tmpdir(), "unreal-prefix2-"));

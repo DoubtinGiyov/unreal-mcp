@@ -306,7 +306,7 @@ export async function auditProject(bridge: BridgeLike, options: AuditOptions = {
   const blueprints = all.slice(0, limit);
 
   // Which classes are server-only, asked once per distinct name and cached. Answering by name would
-  // be a guess: a project's GameModes are called things like AVSBaseGameMode and GM_Gameplay,
+  // be a guess: a project's GameModes are called things like ExampleBaseGameMode and GM_Example,
   // neither of which contains "GameModeBase".
   const pathOfBlueprint = new Map(all.map((bp) => [bp.name, bp.path]));
   const serverOnly = new Map<string, boolean>();
@@ -401,7 +401,7 @@ const unresolvedClasses = new Set<string>();
       //
       // Unreal exposes a `mcdelegate` variable's signature in the graph list, with a function entry
       // and nothing wired to it. Nothing calls it by name - it is BOUND to - so every dispatcher in
-      // the project counted as an abandoned function. On GS_Gameplay that is 7 of 26 "graphs", and
+      // the project counted as an abandoned function. On GS_Example that is 7 of 26 "graphs", and
       // the section reported 15 of 26 as possibly replaced; on BP_Player it is 12.
       //
       // Same reasoning as the interface and animation exclusions already here: a graph the engine
@@ -1038,7 +1038,7 @@ const unresolvedClasses = new Set<string>();
   // with where the problem shows up - so the reader is pointed at whichever site happened to
   // produce more words.
   //
-  // Measured against a real PIE log: GM_Gameplay in PC_Gameplay collapsed to AttemptBuyUpgrade, and
+  // Measured against a real PIE log: GM_Example in PC_Example collapsed to AttemptBuyUpgrade, and
   // the graph the game actually faults in twice a session - CreateWaveEndWBP - was the one dropped.
   // The audit pointed at a graph that works and said nothing about the graph that does not.
   for (const [key, graphs] of graphsFor) {
@@ -1116,11 +1116,11 @@ const unresolvedClasses = new Set<string>();
    * meaning rather than decorating it. Measured on this project:
    *
    *   BP_Player        cost 1410, 33 findings, referenced by 49
-   *   PC_TutGameplay   cost  890, 20 findings, referenced by  0
-   *   GS_TutGameplay   cost  515, 13 findings, referenced by  0
+   *   PC_Tutorial   cost  890, 20 findings, referenced by  0
+   *   GS_Tutorial   cost  515, 13 findings, referenced by  0
    *
    * Third and eighth in "what to fix", and nothing references either - 1,405 cost and 33 findings
-   * aimed at assets no other asset mentions. A model told to start with PC_TutGameplay would spend
+   * aimed at assets no other asset mentions. A model told to start with PC_Tutorial would spend
    * a session there.
    *
    * Reported, NOT re-ranked. Zero referencers is strong evidence and not proof: a class set in a
@@ -1194,7 +1194,7 @@ const unresolvedClasses = new Set<string>();
           count: liveness.dead.size,
           ofGraphs: liveness.considered,
           // Grouped, not listed. Twelve graph names out of 180 is the weakest thing this could
-          // return: "GS_Gameplay.ShowCountdown" is a name, and "GS_Gameplay: 15 of 26 uncalled" is a
+          // return: "GS_Example.ShowCountdown" is a name, and "GS_Example: 15 of 26 uncalled" is a
           // system that was replaced. The ratio carries its own confidence too - one stray helper in
           // forty is housekeeping, fifteen in twenty-six is not - and it costs fewer tokens than the
           // list it replaces.

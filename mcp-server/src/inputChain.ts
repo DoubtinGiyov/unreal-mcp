@@ -5,7 +5,7 @@
  * at a shrug: either the input is not reaching the game, or the thing it triggers needs something
  * that is not there. True, and it leaves the caller to open the graph and walk branches by hand.
  *
- * That hand-walk happened three times in one session on one ability - holding the vacuum did
+ * That hand-walk happened three times in one session on one ability - holding the siphon did
  * nothing, and finding out why meant reading the input node, following exec pins, reading each
  * Branch, and chasing what fed its condition, one call at a time. Every step of that is mechanical,
  * which is the definition of something a tool should do.
@@ -46,8 +46,8 @@ const firstLine = (title: string | undefined): string => (title ?? "").split("\n
 /**
  * A name with the spacing and case taken out, for matching a CALL to the EVENT it calls.
  *
- * The editor writes a call node's title as a display name - "Start Vaccum" - while the event is
- * named StartVaccum. Matching them literally fails on every real graph, which is how the first
+ * The editor writes a call node's title as a display name - "Start Siphon" - while the event is
+ * named StartSiphon. Matching them literally fails on every real graph, which is how the first
  * version found no gates on a chain with two while its own unit test passed: the test used the same
  * spelling on both sides, and no project does.
  */
@@ -93,8 +93,8 @@ export function walkChain(
    *
    * Without this the walk stops at the call and finds nothing, which is exactly wrong for the case
    * that matters: an ability's gates almost always live inside a server RPC, not in the input chain
-   * that asks for it. Pressing the vacuum calls StartVaccum, and `isAlive` and `Can Aim` are inside
-   * StartVaccum - so the first version reported "no gates" about a chain with two.
+   * that asks for it. Pressing the siphon calls StartSiphon, and `isAlive` and `Can Aim` are inside
+   * StartSiphon - so the first version reported "no gates" about a chain with two.
    */
   eventEntries: Map<string, string> = new Map()
 ): WalkResult {

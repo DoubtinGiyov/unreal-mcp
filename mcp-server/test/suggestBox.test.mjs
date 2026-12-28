@@ -158,7 +158,7 @@ test("a lone event is not offered a box of its own", () => {
 });
 
 test("a box blocked by ONE node names that node instead of staying silent", () => {
-  // Measured on BP_FireWall: three of its systems were each blocked by a single node standing in
+  // Measured on BP_ExampleActor: three of its systems were each blocked by a single node standing in
   // the way, and the tool reported nothing at all - the caller could not tell "impossible" from
   // "one node short". Naming the blocker is the difference between a refusal and a next step.
   const r = reviewLayout([
@@ -192,7 +192,7 @@ test("a getter that feeds a system belongs to that system", () => {
   // a Self-Reference emits "out self -> SomeNode.self". So every Get, Self and bit of maths hanging
   // under a system was claimed by nobody, then blocked that system's own box as a stranger.
   // Measured: Self-Reference was the single blocker for "Power On" and "Power Off" in
-  // BP_AntlineCable and for "Start Repair" in BP_FireWall - the same name three times over.
+  // BP_AntlineCable and for "Start Repair" in BP_ExampleActor - the same name three times over.
   const r = reviewLayout([
     anchor,
     ev("CE_Alpha", 0, 0, ["out then -> a1.execute"]),

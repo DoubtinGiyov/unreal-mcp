@@ -34,7 +34,7 @@ test("the relayout finding carries the count its list no longer prints", () => {
 
 test("a graph that was NOT relaid out still names every empty box", () => {
   // Three of the project's empty boxes are elsewhere, and each is a real leftover worth naming.
-  const nodes = [fn("a", 0, 0), fn("b", 300, 0), box("e1", 9000, 0, "DebugDamage"), box("e2", 9000, 900, "Is Not Vacuuming Data"), box("e3", 9000, 1800, "Vacuum Speed Stat")];
+  const nodes = [fn("a", 0, 0), fn("b", 300, 0), box("e1", 9000, 0, "DebugDamage"), box("e2", 9000, 900, "Is Not Siphoning Data"), box("e3", 9000, 1800, "Siphon Speed Stat")];
   const r = reviewLayout(nodes);
   assert.equal(count(r, "machineLaidOut"), 0);
   assert.equal(count(r, "emptyBox"), 3);

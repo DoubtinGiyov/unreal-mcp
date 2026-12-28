@@ -27,7 +27,7 @@ export interface BlueprintReview {
   variables?: Array<{
     name: string;
     type?: string;
-    /** For an object variable, the class it holds - e.g. "GM_Gameplay_C". The audit's
+    /** For an object variable, the class it holds - e.g. "GM_Example_C". The audit's
      *  reads-server-only-variable check needs the class, not the word "object". */
     subType?: string;
     replicated?: boolean;
@@ -162,7 +162,7 @@ export async function reviewBlueprint(
   // --- Names with whitespace the editor does not show --------------------------------------------
   //
   // A name that differs from its own trim is never deliberate, and it is invisible: the editor
-  // renders "VacuumDragged " exactly like "VacuumDragged". The only symptom is that everything
+  // renders "SiphonDragged " exactly like "SiphonDragged". The only symptom is that everything
   // matching by name quietly fails to match, which is the shape of bug somebody loses an afternoon
   // to - "why can't I find it", "why doesn't the RepNotify fire".
   //
@@ -170,10 +170,10 @@ export async function reviewBlueprint(
   // and not a defect. Across 168 assets, 811 variables, 793 graphs and 18 anim states on the real
   // project: 7 names, 0.4%. Rare enough to mean something.
   //
-  //   BP_Player.VacuumDragged·           (variable)
-  //   BP_Player.OnRep_VacuumDragged·     (its RepNotify handler)
+  //   BP_Player.SiphonDragged·           (variable)
+  //   BP_Player.OnRep_SiphonDragged·     (its RepNotify handler)
   //   PC_Base.MenuState·
-  //   ABP_NewPlayer.·VacuumDragged       (an anim state, which surfaces here as a graph)
+  //   ABP_NewPlayer.·SiphonDragged       (an anim state, which surfaces here as a graph)
   //
   // The BP_Player pair is self-consistent - variable, repNotify field and graph all carry the
   // space - so it works today. That is what makes it worth flagging rather than urgent: it is a
