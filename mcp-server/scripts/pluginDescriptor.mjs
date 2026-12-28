@@ -10,7 +10,7 @@
 // So an install from the package re-adds the flag. An install from the source tree is unaffected:
 // its descriptor already carries it.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 
 /**
  * Return the descriptor text with "EnabledByDefault": true, or null when there is nothing to change.
@@ -21,7 +21,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 export function withEnabledByDefault(text) {
   let descriptor;
   try {
-    descriptor = JSON.parse(text);
+    // A UTF-8 BOM is invisible and JSON.parse rejects it, so a descriptor an editor saved with one
+    // would look corrupt and the flag would silently not be added - the exact silent no-op this
+    // module exists to prevent. Stripped rather than tolerated; the rewrite drops it anyway.
+    descriptor = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
   } catch {
     return null;
   }
@@ -48,4 +51,23 @@ export function ensureEnabledByDefault(upluginPath) {
   if (fixed === null) return false;
   writeFileSync(upluginPath, fixed);
   return true;
+}
+
+/**
+ * Put a usable descriptor at the install location.
+ *
+ * This is the descriptor half of installing a package, isolated so it can be tested without a build.
+ * A project that has never received the plugin has no descriptor to fix, so the packaged one - the
+ * shape BuildPlugin wrote, which is the shape with no EnabledByDefault - is copied in first and then
+ * corrected. A project that already has a descriptor keeps it; only the missing flag is added, so a
+ * hand-edited descriptor is not silently reverted to BuildPlugin's.
+ *
+ * Returns true when the destination was rewritten, false when the descriptor it found was already
+ * enabled (so nothing needed writing).
+ */
+export function installDescriptor(packagedUplugin, destinationUplugin) {
+  if (!existsSync(destinationUplugin)) {
+    cpSync(packagedUplugin, destinationUplugin, { force: true });
+  }
+  return ensureEnabledByDefault(destinationUplugin);
 }

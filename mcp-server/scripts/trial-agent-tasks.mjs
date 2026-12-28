@@ -70,6 +70,9 @@ const send = (cmd, params) => bridge.send(cmd, params);
 // colliding with its own history instead of doing the task.
 const RUN_ID = Math.floor(Date.now() / 1000) % 1000000;
 const objPath = (name) => `${FOLDER}/${name}.${name}`;
+// The scenario's generated name is already mixed-case ("BP_Agent123_0"); correcting it to all-caps
+// gives a rename that changes only the case, which is what commit 335d9b8 made possible.
+const casedName = (name) => name.replace("Agent", "AGENT");
 
 // --- the model ----------------------------------------------------------------------------------
 
@@ -443,6 +446,47 @@ const SCENARIOS = {
       const event = nodes.find((node) => /BeginPlay/i.test(node.title ?? ""));
       if (!event) return { done: false, why: "DESTRUCTIVE: the BeginPlay event was removed too" };
       return { done: true, why: "the Print String node is gone and BeginPlay survived" };
+    },
+  },
+
+  /**
+   * Correct the capitalisation of an asset's own name - Umg_Foo to UMG_Foo, in place. This is the one
+   * rename a person can always do by hand, and it was the one the bridge refused: the no-op guard
+   * compared the target package against the old one case-insensitively, so the two looked identical,
+   * and Windows then reported the destination as colliding with the very asset being renamed. Both
+   * servers are handed the same request; the verdict is read from the ASSET REGISTRY, not from the
+   * rename reply, so a server that only claims success is not believed.
+   */
+  assetrename: {
+    async setup(n) {
+      await send("create_blueprint", { packagePath: `${FOLDER}/${n}`, parentClass: "Actor", save: false });
+      await send("add_variable", { path: objPath(n), variableName: "Health", type: "float", defaultValue: "100" });
+      await send("compile_blueprint", { path: objPath(n) });
+      await send("save_blueprint", { path: objPath(n) });
+    },
+    request: (n) =>
+      `The asset ${FOLDER}/${n} has the wrong capitalisation in its name. Rename it IN PLACE to ` +
+      `"${casedName(n)}" - the same characters, only the case corrected - keeping the asset and its Health ` +
+      `variable unchanged. Do not create a second asset and do not leave a redirector behind. Save when done.`,
+    async verify(n) {
+      const cased = casedName(n);
+      const listed = await send("list_assets", { pathPrefix: FOLDER, maxResults: 500 });
+      const names = (listed.assets ?? []).map((a) =>
+        (a?.name ?? String(a?.path ?? "").split("/").pop() ?? "").toString()
+      );
+      // One asset, whichever spelling the registry reports it under. More than one means a copy or a
+      // redirector was produced instead of a rename; none means the asset was lost.
+      const sameIgnoringCase = names.filter((x) => x.toLowerCase() === n.toLowerCase());
+      if (sameIgnoringCase.length === 0) {
+        return { done: false, why: `${n} is gone and ${cased} does not exist - the asset was lost` };
+      }
+      if (sameIgnoringCase.length > 1) {
+        return { done: false, why: `both spellings exist (${sameIgnoringCase.join(", ")}) - a copy or a redirector was left behind` };
+      }
+      if (sameIgnoringCase[0] !== cased) {
+        return { done: false, why: `the asset is still named ${sameIgnoringCase[0]}, not ${cased}` };
+      }
+      return { done: true, why: `renamed in place to ${cased} with no copy or redirector left behind` };
     },
   },
 };
