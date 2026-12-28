@@ -378,7 +378,11 @@ for (const target of chosen) {
   // compile failure on every engine at once.
   const run = isolated || packageMode
     ? spawnSync(
-        join(target.engine, "Engine", "Build", "BatchFiles", "RunUAT.bat"),
+        // QUOTED. A stock engine lives under "C:/Program Files/Epic Games", so the .bat path has a
+        // space in it. shell:true re-splits the command, cmd tried to run "C:/Program" instead, and
+        // the build failed in zero seconds - which reads as a compile failure on every engine at
+        // once, exactly like the -Project case below.
+        `"${join(target.engine, "Engine", "Build", "BatchFiles", "RunUAT.bat")}"`,
         [
           "BuildPlugin",
           `"-Plugin=${join(PLUGIN_SOURCE, "..", "UnrealMCPBridge.uplugin")}"`,
@@ -388,7 +392,9 @@ for (const target of chosen) {
         { encoding: "utf8", shell: true, maxBuffer: 64 * 1024 * 1024 }
       )
     : spawnSync(
-        join(target.engine, "Engine", "Build", "BatchFiles", "Build.bat"),
+        // QUOTED, same reason as the isolated branch: an engine under "C:/Program Files" puts a space
+        // in this path, and shell:true would split it.
+        `"${join(target.engine, "Engine", "Build", "BatchFiles", "Build.bat")}"`,
         [
           // The PROJECT's editor target, not the engine's.
           //
